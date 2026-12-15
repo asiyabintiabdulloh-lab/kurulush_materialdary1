@@ -1,0 +1,77 @@
+import { initData } from './telegram';
+import { getLang, translate } from './i18n';
+
+const BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
+/** API serverining manzili (rasmlar uchun): "http://localhost:4000" */
+const ORIGIN = BASE.replace(/\/api$/, '');
+
+/**
+ * Rasm manzili: ilovaga yuklangan rasm "/api/media/12" ko'rinishida saqlanadi —
+ * uni backend manziliga ulaymiz. To'liq https:// havola o'zgarmaydi.
+ */
+export const mediaSrc = (url: string | null | undefined) => {
+  if (!url) return null;
+  if (url.startsWith('/api/')) return `${ORIGIN}${url}`;
+  return url;
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'X-Lang': getLang() };
+  const data = initData();
+  if (data) headers.Authorization = `tma ${data}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiError(0, translate(getLang(), 'err.network'));
+  }
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, json.error || translate(getLang(), 'err.generic', { status: res.status }));
+  return json as T;
+}
+
+const qs = (params: Record<string, string | number | undefined | null | boolean>) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '' && v !== false) s.set(k, String(v));
+  const str = s.toString();
+  return str ? `?${str}` : '';
+};
+
+/** Rasm yuklash: xom baytlar (Content-Type: image/jpeg|webp|png) -> { url: "/api/media/12" } */
+async function uploadImage(blob: Blob, size?: { w: number; h: number }) {
+  const headers: Record<string, string> = { 'X-Lang': getLang(), 'Content-Type': blob.type };
+  const data = initData();
+  if (data) headers.Authorization = `tma ${data}`;
+  const q = size ? `?w=${size.w}&h=${size.h}` : '';
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/media${q}`, { method: 'POST', headers, body: blob });
+  } catch {
+    throw new ApiError(0, translate(getLang(), 'err.network'));
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, json.error || translate(getLang(), 'err.generic', { status: res.status }));
+  return json.media as { id: number; url: string };
+}
+
+export const api = {
+  upload: uploadImage,
+  get: <T>(path: string, params?: Parameters<typeof qs>[0]) => request<T>('GET', `${path}${params ? qs(params) : ''}`),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
+  del: <T>(path: string) => request<T>('DELETE', path),
+};

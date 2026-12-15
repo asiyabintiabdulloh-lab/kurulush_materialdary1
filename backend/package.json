@@ -1,0 +1,24 @@
+{
+  "name": "temirchi-tma-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Temirchilik ustaxonasi va qurilish mollari do'koni — Telegram Mini App backend (API + Bot + Cron)",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "engines": { "node": ">=18.17" },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/database/migrate.js",
+    "cron:test": "node src/services/whatsappCron.js --run-now"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "helmet": "^7.1.0",
+    "node-cron": "^3.0.3",
+    "pg": "^8.13.1",
+    "telegraf": "^4.16.3"
+  }
+}

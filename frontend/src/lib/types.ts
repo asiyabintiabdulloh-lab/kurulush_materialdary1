@@ -1,0 +1,238 @@
+export type Role = 'client' | 'staff' | 'admin';
+
+export interface User {
+  id: number;
+  telegram_id: number;
+  first_name: string | null;
+  last_name: string | null;
+  username: string | null;
+  phone: string | null;
+  photo_url: string | null;
+  role: Role;
+  lang: 'ru' | 'ky' | 'uz' | null;
+  language_code?: string | null;
+  is_active: boolean;
+  onboarded: boolean;
+  last_seen_at: string;
+  created_at: string;
+}
+
+export type Category = 'gates' | 'pergolas' | 'stoves' | 'swings' | 'ornaments' | 'materials';
+
+/** Bazadagi tarjimalar: {"ru":{"name":..}, "ky":{..}, "uz":{..}} */
+export type I18nMap = Partial<Record<'ru' | 'ky' | 'uz', Record<string, string>>>;
+
+export interface Product {
+  id: number;
+  category: Category;
+  name: string;
+  description: string | null;
+  price: number;
+  unit: string;
+  image_url: string | null;
+  gallery: string[];
+  video_url: string | null;
+  metal_thickness_mm: number | null;
+  profile_size: string | null;
+  paint_type: string | null;
+  dimensions: string | null;
+  warranty_years: number;
+  customizable: boolean;
+  is_active: boolean;
+  sort_order: number;
+  i18n: I18nMap;
+}
+
+export interface OptionItem {
+  id: number;
+  kind: 'color' | 'pattern';
+  name: string;
+  ral_code: string | null;
+  hex: string | null;
+  image_url: string | null;
+  price_delta: number;
+  is_active: boolean;
+  i18n?: I18nMap;
+}
+
+export interface Bump {
+  id: number;
+  name: string;
+  description: string | null;
+  price: number;
+  is_active: boolean;
+  i18n?: I18nMap;
+}
+
+export interface Story {
+  id: number;
+  title: string;
+  caption: string | null;
+  media_url: string | null;
+  media_type: 'image' | 'video';
+  accent: string;
+  i18n?: I18nMap;
+}
+
+export interface Catalog {
+  products: Product[];
+  colors: OptionItem[];
+  patterns: OptionItem[];
+  bumps: Bump[];
+  stories: Story[];
+}
+
+export interface CartItem {
+  key: string;
+  product_id: number;
+  quantity: number;
+  color_id: number | null;
+  pattern_ids: number[];
+}
+
+/** Qirg'iziston: naqd, bank kartasi (Элкарт/Visa/Mastercard), MBank, О!Деньги, nasiya */
+export type PaymentMethod = 'cash' | 'card' | 'mbank' | 'odengi' | 'debt';
+
+/** Do'kon rekvizitlari (backend .env dan) — faqat sozlanganlari keladi */
+export interface PaymentRequisites {
+  mbank?: { phone: string; holder: string | null };
+  odengi?: { phone: string; holder: string | null };
+  card?: { number: string; holder: string | null; bank: string | null };
+}
+
+/** Buyurtmadan keyin mijozga ko'rsatiladigan to'lov ma'lumoti */
+export interface PaymentInfo {
+  method: 'card' | 'mbank' | 'odengi';
+  amount: number;
+  currency: string;
+  reference: string;
+  phone?: string;
+  number?: string;
+  holder?: string | null;
+  bank?: string | null;
+}
+
+export interface Shop {
+  name: string;
+  phone: string;
+  currency: { code: string; symbol: string };
+  payments: PaymentRequisites;
+}
+
+export type OrderStatus = 'new' | 'confirmed' | 'measuring' | 'in_production' | 'installing' | 'completed' | 'cancelled';
+
+export interface OrderItemRow {
+  product_name: string;
+  quantity: number;
+  color_name: string | null;
+  pattern_names: string[];
+  line_total: number;
+}
+
+export interface Order {
+  id: number;
+  user_id: number | null;
+  customer_name: string;
+  customer_phone: string;
+  address: string | null;
+  note: string | null;
+  status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: 'unpaid' | 'pending' | 'paid' | 'debt';
+  subtotal: number;
+  bumps_total: number;
+  total: number;
+  debt_due_date: string | null;
+  lang?: string | null;
+  created_at: string;
+  items: OrderItemRow[];
+  bumps: { name: string; price: number }[];
+}
+
+export type ServiceType = 'welding' | 'cutting' | 'repair' | 'fabrication' | 'shop_sale' | 'other';
+
+export interface ServiceLog {
+  id: number;
+  staff_id: number;
+  staff_name: string | null;
+  service_type: ServiceType;
+  description: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  customer_name: string | null;
+  created_at: string;
+}
+
+export interface Totals {
+  income: number;
+  expense: number;
+  profit: number;
+  count?: number;
+}
+
+export interface FinanceReport {
+  period: 'day' | 'month' | 'year';
+  anchor: string;
+  totals: Totals;
+  previous: Totals;
+  series: { bucket: string; income: number; expense: number; profit: number }[];
+  byCategory: { type: 'income' | 'expense'; category: string; amount: number; count: number }[];
+}
+
+export interface Transaction {
+  id: number;
+  type: 'income' | 'expense';
+  category: string;
+  amount: number;
+  description: string | null;
+  ref_type: string | null;
+  user_name: string | null;
+  occurred_at: string;
+}
+
+export interface InventoryItem {
+  id: number;
+  sku: string | null;
+  name: string;
+  category: string;
+  unit: string;
+  quantity: number;
+  min_quantity: number;
+  cost_price: number;
+  sale_price: number;
+  is_low: boolean;
+  stock_value: number;
+}
+
+export interface InventorySummary {
+  items: number;
+  low_count: number;
+  stock_value: number;
+  retail_value: number;
+}
+
+export interface Debt {
+  id: number;
+  customer_name: string;
+  whatsapp_phone: string;
+  amount: number;
+  paid_amount: number;
+  remaining: number;
+  due_date: string;
+  days_left: number;
+  description: string | null;
+  status: 'open' | 'paid' | 'cancelled';
+  reminders_enabled: boolean;
+  lang: 'ru' | 'ky' | 'uz';
+  last_reminder_at: string | null;
+  reminders_sent: number;
+  created_at: string;
+}
+
+export interface DebtSummary {
+  open_count: number;
+  total_remaining: number;
+  overdue_count: number;
+  overdue_amount: number;
+  due_soon_count: number;
+}

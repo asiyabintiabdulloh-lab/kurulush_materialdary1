@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ivory: #faf9f6;
+  --ivory-200: #f5f3ee;
+  --graphite: #2c2c2e;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--ivory);
+  color: var(--graphite);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+/* Raqamlar ustun bo'lib tursin (narxlar, hisobotlar) */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  /* Liquid Glass sirti — yarim shaffof, xira fon, nozik yorug'lik chegarasi */
+  .glass {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.52) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -1px 0 rgba(28, 28, 30, 0.03),
+      0 1px 2px rgba(28, 28, 30, 0.04),
+      0 10px 30px rgba(28, 28, 30, 0.07);
+  }
+
+  .glass-strong {
+    background: rgba(250, 249, 246, 0.86);
+    -webkit-backdrop-filter: blur(32px) saturate(190%);
+    backdrop-filter: blur(32px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 -8px 40px rgba(28, 28, 30, 0.1);
+  }
+
+  .glass-dark {
+    background: linear-gradient(180deg, rgba(58, 58, 60, 0.92) 0%, rgba(28, 28, 30, 0.94) 100%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 10px 30px rgba(28, 28, 30, 0.25);
+  }
+
+  .field {
+    @apply w-full rounded-2xl border border-black/[0.06] bg-white/70 px-4 py-3 text-[15px] text-graphite
+      placeholder:text-steel/80 outline-none transition
+      focus:border-graphite/30 focus:bg-white focus:ring-4 focus:ring-graphite/[0.06];
+  }
+
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-graphite/70;
+  }
+
+  .section-title {
+    @apply text-[20px] font-semibold tracking-[-0.02em] text-graphite;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium;
+  }
+}
+
+/* Orqa fondagi yumshoq yorug'lik dog'lari — shisha effektiga chuqurlik beradi */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 85% 0%, rgba(201, 173, 132, 0.28) 0%, transparent 70%),
+    radial-gradient(50% 35% at 0% 30%, rgba(142, 142, 147, 0.18) 0%, transparent 70%),
+    radial-gradient(70% 45% at 100% 85%, rgba(229, 229, 234, 0.9) 0%, transparent 70%),
+    linear-gradient(180deg, #faf9f6 0%, #f5f3ee 100%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
