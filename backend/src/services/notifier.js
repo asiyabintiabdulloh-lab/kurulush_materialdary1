@@ -11,6 +11,7 @@ const User = require('../models/User');
 const { formatMoney } = require('../utils/time');
 const { t } = require('../i18n');
 const { printUrl } = require('./printSheet');
+const background = require('../utils/background');
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
@@ -53,17 +54,17 @@ function notifyNewOrder(order) {
     const url = printUrl(order.id, lang);
     return url ? { inline_keyboard: [[{ text: t(lang, 'btn_print_order'), url }]] } : undefined;
   };
-  return broadcast(['admin', 'staff'], html, markup).catch((err) => console.warn('[notify] order:', err.message));
+  return background(broadcast(['admin', 'staff'], html, markup).catch((err) => console.warn('[notify] order:', err.message)));
 }
 
 function notifyLowStock(item) {
   const html = (lang) =>
     t(lang, 'staff_low_stock', { name: esc(item.name), qty: item.quantity, unit: item.unit, min: item.min_quantity });
-  return broadcast(['admin'], html).catch((err) => console.warn('[notify] stock:', err.message));
+  return background(broadcast(['admin'], html).catch((err) => console.warn('[notify] stock:', err.message)));
 }
 
 function notifyUser(telegramId, html) {
-  return bot.telegram.sendMessage(telegramId, html, { parse_mode: 'HTML' }).catch(() => {});
+  return background(bot.telegram.sendMessage(telegramId, html, { parse_mode: 'HTML' }).catch(() => {}));
 }
 
 module.exports = { notifyNewOrder, notifyLowStock, notifyUser, esc };

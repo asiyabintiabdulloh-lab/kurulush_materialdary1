@@ -5,7 +5,9 @@
   "description": "Temirchilik ustaxonasi va qurilish mollari do'koni — Telegram Mini App backend (API + Bot + Cron)",
   "main": "src/index.js",
   "type": "commonjs",
-  "engines": { "node": ">=18.17" },
+  "engines": {
+    "node": ">=18.17"
+  },
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
@@ -13,6 +15,7 @@
     "cron:test": "node src/services/whatsappCron.js --run-now"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.1",

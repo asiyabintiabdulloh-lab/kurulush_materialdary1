@@ -12,11 +12,32 @@ const list = (v) =>
 const bool = (v, def = false) =>
   v === undefined || v === '' ? def : ['1', 'true', 'yes'].includes(String(v).toLowerCase());
 
+const crypto = require('crypto');
+
+/** Vercel production'da domen avtomatik olinadi (preview deploylar webhook'ni egallab olmasligi uchun faqat production) */
+function webhookDomain() {
+  if (process.env.WEBHOOK_DOMAIN) return process.env.WEBHOOK_DOMAIN.replace(/\/+$/, '');
+  if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  return '';
+}
+
+/** WEBHOOK_SECRET berilmasa — bot tokenidan barqaror maxfiy kalit (Telegram: faqat A-Z a-z 0-9 _ -) */
+function derivedSecret(token) {
+  return token ? crypto.createHash('sha256').update(`webhook:${token}`).digest('hex').slice(0, 48) : '';
+}
+
 const config = {
   env: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT) || 4000,
-  timezone: process.env.TZ || 'Asia/Bishkek',
+  // Vercel'da TZ tizim o'zgaruvchisi band (UTC) — u yerda APP_TZ ishlatiladi
+  timezone: process.env.APP_TZ || (process.env.VERCEL ? '' : process.env.TZ) || 'Asia/Bishkek',
+  // Vercel serverless rejimi (doimiy jarayon yo'q: webhook + Vercel Cron)
+  isServerless: Boolean(process.env.VERCEL),
+  // Vercel Cron so'rovlarini tekshirish uchun (Authorization: Bearer <CRON_SECRET>)
+  cronSecret: process.env.CRON_SECRET || '',
   defaultLang: ['ru', 'ky', 'uz'].includes(process.env.DEFAULT_LANG) ? process.env.DEFAULT_LANG : 'ru',
   currency: { code: 'KGS', symbol: process.env.CURRENCY_SYMBOL || 'сом' },
   webAppUrl: process.env.WEBAPP_URL || 'http://localhost:3000',
@@ -25,8 +46,8 @@ const config = {
   telegram: {
     botToken: process.env.BOT_TOKEN || '',
     adminIds: list(process.env.ADMIN_TELEGRAM_IDS).map(String),
-    webhookDomain: (process.env.WEBHOOK_DOMAIN || '').replace(/\/+$/, ''),
-    webhookSecret: process.env.WEBHOOK_SECRET || '',
+    webhookDomain: webhookDomain(),
+    webhookSecret: process.env.WEBHOOK_SECRET || derivedSecret(process.env.BOT_TOKEN),
     initDataTtl: Number(process.env.INIT_DATA_TTL) || 86400,
     devAuthTelegramId: process.env.DEV_AUTH_TELEGRAM_ID || '',
   },

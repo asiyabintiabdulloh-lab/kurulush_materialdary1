@@ -14,7 +14,7 @@ types.setTypeParser(1082, (v) => v);
 const pool = new Pool({
   connectionString: config.db.url,
   ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
-  max: 10,
+  max: process.env.VERCEL ? 3 : 10, // serverless'da har bir instans kam ulanish ochsin
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
 });
