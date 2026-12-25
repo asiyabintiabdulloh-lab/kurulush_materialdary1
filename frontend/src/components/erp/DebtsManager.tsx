@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, CalendarClock, MessageCircle, Plus, Search, AlertTriangle, CheckCircle2, BellOff, Phone } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic, confirmDialog, openExternal } from '@/lib/telegram';
 import { dateShort, dateTime, money, phonePretty, todayISO } from '@/lib/format';
@@ -21,8 +22,8 @@ export function DebtsManager() {
   const toast = useAppStore((s) => s.toast);
   const [filter, setFilter] = useState<Filter>('open');
   const [q, setQ] = useState('');
-  const [debts, setDebts] = useState<Debt[] | null>(null);
-  const [summary, setSummary] = useState<DebtSummary | null>(null);
+  const [debts, setDebts] = useKept<Debt[] | null>(`debts:${filter}:${q}`, null);
+  const [summary, setSummary] = useKept<DebtSummary | null>('debts:sum', null);
   const [selected, setSelected] = useState<Debt | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -34,7 +35,7 @@ export function DebtsManager() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [filter, q, toast]);
+  }, [filter, q, toast, setDebts, setSummary]);
 
   useEffect(() => {
     const t = setTimeout(load, q ? 300 : 0);

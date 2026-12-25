@@ -29,6 +29,13 @@ export function BottomNav() {
       aria-label={t('nav.aria')}
     >
       <div className="glass-strong flex w-full max-w-[440px] items-stretch rounded-[28px] p-1.5 shadow-lift">
+        <div className="relative flex w-full">
+          {/* Oddiy CSS siljish: layoutId sahifa yuqoriga qaytganda belgini ekran pastidan uchirib kelardi */}
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-1/4 rounded-[22px] bg-white shadow-[0_1px_2px_rgba(28,28,30,0.08),0_6px_16px_rgba(28,28,30,0.08)] transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${items.findIndex((i) => i.id === tab) * 100}%)` }}
+          />
         {items.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (
@@ -41,13 +48,6 @@ export function BottomNav() {
               className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-[22px] py-2"
               aria-current={active ? 'page' : undefined}
             >
-              {active && (
-                <motion.span
-                  layoutId="nav-pill"
-                  className="absolute inset-0 rounded-[22px] bg-white shadow-[0_1px_2px_rgba(28,28,30,0.08),0_6px_16px_rgba(28,28,30,0.08)]"
-                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                />
-              )}
               <span className="relative">
                 <Icon className={clsx('h-[22px] w-[22px] transition-colors', active ? 'text-graphite' : 'text-steel')} strokeWidth={active ? 2.2 : 1.8} />
                 <AnimatePresence>
@@ -69,6 +69,7 @@ export function BottomNav() {
             </button>
           );
         })}
+        </div>
       </div>
     </nav>
   );

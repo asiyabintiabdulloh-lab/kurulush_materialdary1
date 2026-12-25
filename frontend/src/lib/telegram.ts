@@ -22,7 +22,7 @@ export interface TgWebApp {
   setBottomBarColor?(color: string): void;
   enableClosingConfirmation(): void;
   disableVerticalSwipes?(): void;
-  openLink(url: string, opts?: { try_instant_view?: boolean }): void;
+  openLink(url: string, opts?: { try_instant_view?: boolean; try_browser?: string }): void;
   openTelegramLink(url: string): void;
   showAlert(message: string, cb?: () => void): void;
   showConfirm(message: string, cb: (ok: boolean) => void): void;
@@ -131,17 +131,34 @@ if (typeof window !== 'undefined') {
 
 /**
  * installed — telefon ekranidagi ilova ichida; prompt — brauzer o'zi o'rnatadi (Android Chrome);
- * ios / menu — qo'lda; telegram — avval oddiy brauzerda ochish kerak
+ * ios / menu — qo'lda; telegram / inapp (Telegram'ning ichki brauzeri) — avval Chrome / Safari'da ochish kerak
  */
-export type InstallSupport = 'installed' | 'prompt' | 'ios' | 'menu' | 'telegram';
+export type InstallSupport = 'installed' | 'prompt' | 'ios' | 'menu' | 'telegram' | 'inapp';
+
+export const isAndroid = () => /android/i.test(navigator.userAgent);
+// iPadOS o'zini Mac deb tanishtiradi
+export const isIOS = () =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Ilova ichidagi brauzer (Telegram va h.k.): bu yerda PWA o'rnatib bo'lmaydi */
+function isInAppBrowser() {
+  const w = window as Window & { TelegramWebview?: unknown; TelegramWebviewProxy?: unknown };
+  const ua = navigator.userAgent;
+  return (
+    !!w.TelegramWebview ||
+    !!w.TelegramWebviewProxy ||
+    /; wv\)|Telegram|Instagram|FBAN|FBAV/i.test(ua) ||
+    (/iphone|ipad|ipod/i.test(ua) && !/Safari\//.test(ua))
+  );
+}
 
 export function installSupport(): InstallSupport {
   if (tg()) return 'telegram';
   const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (justInstalled || iosStandalone || window.matchMedia('(display-mode: standalone)').matches) return 'installed';
   if (deferredPrompt) return 'prompt';
-  // iPadOS o'zini Mac deb tanishtiradi
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (isInAppBrowser()) return 'inapp';
+  if (isIOS()) return 'ios';
   return 'menu';
 }
 
@@ -162,10 +179,27 @@ export async function promptInstall() {
   notifyInstall();
 }
 
+/** O'rnatish sahifasi (kirish ekranidan oldin o'rnatish tugmasi chiqadi) */
+export const installUrl = () => `${window.location.origin}/?source=install`;
+
+/** O'rnatish sahifasini haqiqiy Chrome / Safari'da ochish: Telegram odatda havolani o'z ichida ochadi */
+export function openInstallPage() {
+  const app = tg();
+  if (app) return app.openLink(installUrl(), { try_browser: isIOS() ? 'safari' : 'chrome' });
+  const { host } = window.location;
+  window.location.href = isAndroid()
+    ? `intent://${host}/?source=install#Intent;scheme=https;package=com.android.chrome;end`
+    : `x-safari-https://${host}/?source=install`;
+}
+
+export const canAddShortcut = () => {
+  const app = tg();
+  return !!app?.addToHomeScreen && app.isVersionAtLeast('8.0');
+};
+
 /** Telegram ichidagi ilovaga yorliq (PWA emas — bosilganda Telegram ochiladi) */
 export function addTelegramShortcut() {
-  const app = tg();
-  if (app?.addToHomeScreen && app.isVersionAtLeast('8.0')) app.addToHomeScreen();
+  if (canAddShortcut()) tg()?.addToHomeScreen?.();
 }
 
 // ------------------------------------------------------------------

@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { initTelegram, telegramLanguage, tg } from '@/lib/telegram';
@@ -60,8 +60,8 @@ export function AppShell() {
     }
   }, [boot]);
 
-  // Har bir bo'lim almashganda yuqoriga
-  useEffect(() => {
+  // Har bir bo'lim almashganda yuqoriga — ekran chizilishidan oldin, aks holda sahifa sakraydi
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
   }, [tab]);
 
@@ -81,18 +81,13 @@ export function AppShell() {
         ) : (
           <motion.div key="app" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
             <main className="mx-auto w-full max-w-[640px]" style={{ paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
-              {/* Chiqish animatsiyasi ataylab yo'q: ichki AnimatePresence (katalog filtri) uni qotirib, bo'sh ekran qoldirardi */}
-              <motion.div
-                key={tab}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-              >
+              {/* Animatsiyasiz: shaffoflikdan paydo bo'lish telefonda lipillab ko'rinadi */}
+              <div key={tab}>
                 {tab === 'home' && <HomeScreen />}
                 {tab === 'catalog' && <CatalogScreen />}
                 {tab === 'cart' && <CartScreen />}
                 {tab === 'profile' && <ProfileScreen />}
-              </motion.div>
+              </div>
             </main>
             <BottomNav />
             <ProductSheet />

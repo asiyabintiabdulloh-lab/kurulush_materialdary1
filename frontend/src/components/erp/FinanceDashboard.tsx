@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, TrendingDown, TrendingUp, Trash2, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic, confirmDialog } from '@/lib/telegram';
 import { dateShort, dateTime, EXPENSE_CATEGORIES, INCOME_MANUAL_CATEGORIES, money, monthName, todayISO, txLabel } from '@/lib/format';
@@ -39,8 +40,8 @@ export function FinanceDashboard() {
   const toast = useAppStore((s) => s.toast);
   const [period, setPeriod] = useState<Period>('day');
   const [date, setDate] = useState(todayISO());
-  const [report, setReport] = useState<FinanceReport | null>(null);
-  const [txs, setTxs] = useState<Transaction[]>([]);
+  const [report, setReport] = useKept<FinanceReport | null>(`report:${period}:${date}`, null);
+  const [txs, setTxs] = useKept<Transaction[]>(`txs:${period}:${date}`, []);
   const [adding, setAdding] = useState<null | 'income' | 'expense'>(null);
 
   const load = useCallback(async () => {
@@ -55,7 +56,7 @@ export function FinanceDashboard() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [period, date, toast]);
+  }, [period, date, toast, setReport, setTxs]);
 
   useEffect(() => {
     load();

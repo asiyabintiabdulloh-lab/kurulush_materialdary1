@@ -7,6 +7,8 @@ import { useT } from '@/lib/i18n';
 import { saveLogin, savedLogin, setSessionToken, type LoginRequest } from '@/lib/session';
 import { Button } from './ui/Button';
 import { InstallButton } from './ui/InstallApp';
+import { Toaster } from './ui/Toaster';
+import { installSupport } from '@/lib/telegram';
 import { LangSwitch } from './ui/LangSwitch';
 
 const POLL_MS = 2500;
@@ -16,6 +18,10 @@ export function LoginScreen({ onDone }: { onDone: () => void }) {
   const t = useT();
   const [login, setLogin] = useState<LoginRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Telegram'dan o'rnatish uchun ochilgan: avval o'rnatish, kirish esa o'rnatilgan ilovaning o'zida
+  const [installing, setInstalling] = useState(
+    () => new URLSearchParams(window.location.search).get('source') === 'install' && installSupport() !== 'installed'
+  );
 
   const start = useCallback(async () => {
     setError(null);
@@ -32,8 +38,8 @@ export function LoginScreen({ onDone }: { onDone: () => void }) {
   }, []);
 
   useEffect(() => {
-    start();
-  }, [start]);
+    if (!installing) start();
+  }, [start, installing]);
 
   // Botda tasdiqlanishini kutamiz (Telegramdan qaytganda darhol tekshiriladi)
   useEffect(() => {
@@ -77,6 +83,23 @@ export function LoginScreen({ onDone }: { onDone: () => void }) {
     };
   }, [login, onDone, start]);
 
+  if (installing) {
+    return (
+      <div className="mx-auto flex min-h-[100dvh] max-w-[420px] flex-col items-center justify-center px-8 py-10 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.svg" alt="" className="mb-5 h-20 w-20 rounded-[22px] shadow-lift" />
+        <h1 className="text-[24px] font-bold tracking-[-0.03em]">{t('inst.title')}</h1>
+        <p className="mb-6 mt-2 text-[14px] leading-relaxed text-steel">{t('inst.pageText')}</p>
+        <InstallButton variant="primary" />
+        <button onClick={() => setInstalling(false)} className="mb-6 mt-4 text-[14px] font-semibold text-bronze">
+          {t('inst.continue')}
+        </button>
+        <LangSwitch size="sm" />
+        <Toaster />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[420px] flex-col items-center justify-center px-8 py-10 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,6 +140,7 @@ export function LoginScreen({ onDone }: { onDone: () => void }) {
           <LangSwitch size="sm" />
         </div>
       </div>
+      <Toaster />
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function Header() {
           </span>
         </div>
       </div>
-      {support && support !== 'installed' && (
+      {support !== 'installed' && (
         <button
           onClick={install}
           className="glass flex h-10 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-graphite"

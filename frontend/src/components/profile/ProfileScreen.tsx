@@ -1,9 +1,10 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, ClipboardList, Package, HandCoins, Tags, Users, ShoppingBag, Phone, Wallet, LogOut } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic, openExternal } from '@/lib/telegram';
 import { dateTime, itemQty, itemTitle, money, payLabel, roleLabel, STATUS_FLOW, statusLabel, userName } from '@/lib/format';
@@ -72,17 +73,15 @@ export function ProfileScreen() {
               );
             })}
           </div>
-          <AnimatePresence mode="wait">
-            <motion.div key={section} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              {section === 'finance' && <FinanceDashboard />}
-              {section === 'orders' && <OrdersBoard />}
-              {section === 'inventory' && <InventoryManager />}
-              {section === 'debts' && <DebtsManager />}
-              {section === 'prices' && <AdminPriceEditor />}
-              {section === 'payments' && <PaymentSettings />}
-              {section === 'staff' && <StaffManager />}
-            </motion.div>
-          </AnimatePresence>
+          <div key={section}>
+            {section === 'finance' && <FinanceDashboard />}
+            {section === 'orders' && <OrdersBoard />}
+            {section === 'inventory' && <InventoryManager />}
+            {section === 'debts' && <DebtsManager />}
+            {section === 'prices' && <AdminPriceEditor />}
+            {section === 'payments' && <PaymentSettings />}
+            {section === 'staff' && <StaffManager />}
+          </div>
         </>
       ) : (
         <div className="mt-6">
@@ -170,7 +169,7 @@ function MyOrders() {
     const isDeposit = o.paid_amount === 0 && o.deposit > 0 && o.deposit < o.total;
     return { method: o.payment_method, amount: isDeposit ? o.deposit : o.total - o.paid_amount, is_deposit: isDeposit, currency: 'KGS', reference: `#${o.id}`, ...req };
   };
-  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [orders, setOrders] = useKept<Order[] | null>('orders:my', null);
 
   const load = useCallback(async () => {
     try {
@@ -179,7 +178,7 @@ function MyOrders() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [toast]);
+  }, [toast, setOrders]);
 
   useEffect(() => {
     load();

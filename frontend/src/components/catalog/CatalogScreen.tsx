@@ -1,6 +1,5 @@
 'use client';
 
-import { AnimatePresence } from 'framer-motion';
 import { useT } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { Search, X, PackageSearch } from 'lucide-react';
@@ -61,11 +60,9 @@ export function CatalogScreen() {
         <EmptyState icon={<PackageSearch className="h-7 w-7" />} title={t('cat.nothing')} text={t('cat.nothingHint')} />
       ) : (
         <div className="grid grid-cols-2 gap-3 pt-1">
-          <AnimatePresence initial={false}>
-            {visible.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </AnimatePresence>
+          {visible.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search, ShieldCheck, UserCog, UserMinus, Ban } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic, confirmDialog } from '@/lib/telegram';
 import { roleLabel, userName } from '@/lib/format';
@@ -18,7 +19,7 @@ export function StaffManager() {
   const toast = useAppStore((s) => s.toast);
   const [filter, setFilter] = useState<'team' | 'client'>('team');
   const [q, setQ] = useState('');
-  const [users, setUsers] = useState<User[] | null>(null);
+  const [users, setUsers] = useKept<User[] | null>(`users:${filter}:${q}`, null);
 
   const load = useCallback(async () => {
     try {
@@ -27,7 +28,7 @@ export function StaffManager() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [q, filter, toast]);
+  }, [q, filter, toast, setUsers]);
 
   useEffect(() => {
     const t = setTimeout(load, q ? 300 : 0);

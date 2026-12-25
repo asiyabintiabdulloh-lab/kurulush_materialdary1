@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { cutFits, cutPrice, lineTotal } from '@/lib/quantity';
+import { clearKept } from '@/lib/useKept';
 import type { CartItem, Catalog, Category, PaymentMethod, PaymentRequisites, Product, Shop, User } from '@/lib/types';
 import type { Lang } from '@/lib/i18n';
 
@@ -99,7 +100,10 @@ export const useAppStore = create<AppState>()(
       setLang: (lang) => set({ lang, langChosen: true }),
       setUser: (user) => set({ user }),
       setPayments: (payments) => set((s) => ({ shop: { ...s.shop, payments } })),
-      signOut: () => set({ user: null, tab: 'home', needLogin: true }),
+      signOut: () => {
+        clearKept();
+        set({ user: null, tab: 'home', needLogin: true });
+      },
       setBootError: (bootError) => set({ bootError }),
       setBooting: (booting) => set({ booting }),
       completeOnboarding: () => set({ onboardedLocal: true }),

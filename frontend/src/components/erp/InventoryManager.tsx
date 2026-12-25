@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Plus, Search, Package } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic } from '@/lib/telegram';
 import { money, unitLabel, UNITS } from '@/lib/format';
@@ -21,8 +22,8 @@ export function InventoryManager() {
   const user = useAppStore((s) => s.user);
   const toast = useAppStore((s) => s.toast);
   const admin = isAdminRole(user);
-  const [items, setItems] = useState<InventoryItem[] | null>(null);
-  const [summary, setSummary] = useState<InventorySummary | null>(null);
+  const [items, setItems] = useKept<InventoryItem[] | null>('inventory', null);
+  const [summary, setSummary] = useKept<InventorySummary | null>('inventory:sum', null);
   const [q, setQ] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const [moving, setMoving] = useState<InventoryItem | null>(null);
@@ -36,7 +37,7 @@ export function InventoryManager() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [toast]);
+  }, [toast, setItems, setSummary]);
 
   useEffect(() => {
     load();

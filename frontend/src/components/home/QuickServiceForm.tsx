@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { Flame, Scissors, Wrench, Hammer, Store, MoreHorizontal, Trash2, Zap, Check } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api } from '@/lib/api';
 import { haptic, confirmDialog } from '@/lib/telegram';
 import { money, svcLabel, timeShort, payLabel } from '@/lib/format';
@@ -42,7 +43,7 @@ export function QuickServiceForm() {
   const [payment, setPayment] = useState<ServicePay>('cash');
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
-  const [today, setToday] = useState<{ services: ServiceLog[]; summary: { count: number; total: number } } | null>(null);
+  const [today, setToday] = useKept<{ services: ServiceLog[]; summary: { count: number; total: number } } | null>('services:today', null);
 
   const load = useCallback(() => {
     api

@@ -41,10 +41,6 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <>
       <motion.article
-        layout
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
         whileTap={{ scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
         onClick={() => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, Phone, MapPin, CheckCircle2, Inbox, Printer } from 'lucide-react';
 import clsx from 'clsx';
+import { useKept } from '@/lib/useKept';
 import { api, mediaSrc } from '@/lib/api';
 import { haptic, confirmDialog, openExternal } from '@/lib/telegram';
 import { dateTime, itemQty, itemTitle, money, payLabel, payStatusLabel, phonePretty, STATUS_FLOW, statusLabel } from '@/lib/format';
@@ -31,8 +32,8 @@ export function OrdersBoard() {
   const t = useT();
   const toast = useAppStore((s) => s.toast);
   const [status, setStatus] = useState<OrderStatus | 'active'>('active');
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [orders, setOrders] = useKept<Order[] | null>(`orders:${status}`, null);
+  const [counts, setCounts] = useKept<Record<string, number>>('orders:counts', {});
   const [selected, setSelected] = useState<Order | null>(null);
 
   const load = useCallback(async () => {
@@ -46,7 +47,7 @@ export function OrdersBoard() {
     } catch (e) {
       toast((e as Error).message, 'error');
     }
-  }, [status, toast]);
+  }, [status, toast, setOrders, setCounts]);
 
   useEffect(() => {
     load();
