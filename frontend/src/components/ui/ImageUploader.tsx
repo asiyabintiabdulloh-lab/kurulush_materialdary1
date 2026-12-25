@@ -51,7 +51,18 @@ function FilePicker({ onFiles, multiple, children, className }: { onFiles: (f: F
 }
 
 /** Bitta rasm (naqsh, story, bump uchun) */
-export function SingleImageUploader({ value, onChange, aspect = 'aspect-[4/3]' }: { value: string | null; onChange: (url: string | null) => void; aspect?: string }) {
+export function SingleImageUploader({
+  value,
+  onChange,
+  aspect = 'aspect-[4/3]',
+  contain,
+}: {
+  value: string | null;
+  onChange: (url: string | null) => void;
+  aspect?: string;
+  /** Rasm qirqilmasdan to'liq ko'rinsin (QR kod) */
+  contain?: boolean;
+}) {
   const t = useT();
   const upload = useUpload();
   const [busy, setBusy] = useState(false);
@@ -70,7 +81,7 @@ export function SingleImageUploader({ value, onChange, aspect = 'aspect-[4/3]' }
   return (
     <div className={clsx('relative w-full overflow-hidden rounded-2xl bg-black/[0.04]', aspect)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      {src && <img src={src} alt="" className={clsx('absolute inset-0 h-full w-full', contain ? 'object-contain' : 'object-cover')} />}
       <FilePicker
         onFiles={pick}
         className={clsx(

@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -75,25 +75,23 @@ export function AppShell() {
   // key={lang}: til almashganda butun interfeys yangi tilda qayta chiziladi
   return (
     <div key={lang} lang={lang === 'uz' ? 'uz-Cyrl' : lang}>
-      <AnimatePresence mode="wait">
-        {showOnboarding ? (
-          <Onboarding key="onboarding" />
-        ) : (
-          <motion.div key="app" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
-            <main className="mx-auto w-full max-w-[640px]" style={{ paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
-              {/* Animatsiyasiz: shaffoflikdan paydo bo'lish telefonda lipillab ko'rinadi */}
-              <div key={tab}>
-                {tab === 'home' && <HomeScreen />}
-                {tab === 'catalog' && <CatalogScreen />}
-                {tab === 'cart' && <CartScreen />}
-                {tab === 'profile' && <ProfileScreen />}
-              </div>
-            </main>
-            <BottomNav />
-            <ProductSheet />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {showOnboarding ? (
+        <Onboarding key="onboarding" />
+      ) : (
+        <motion.div key="app" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
+          <main className="mx-auto w-full max-w-[640px]" style={{ paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
+            {/* Animatsiyasiz: shaffoflikdan paydo bo'lish telefonda lipillab ko'rinadi */}
+            <div key={tab}>
+              {tab === 'home' && <HomeScreen />}
+              {tab === 'catalog' && <CatalogScreen />}
+              {tab === 'cart' && <CartScreen />}
+              {tab === 'profile' && <ProfileScreen />}
+            </div>
+          </main>
+          <BottomNav />
+          <ProductSheet />
+        </motion.div>
+      )}
       <Toaster />
     </div>
   );

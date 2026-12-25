@@ -10,6 +10,7 @@ import { useT } from '@/lib/i18n';
 import type { Order, PaymentMethod } from '@/lib/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useAvailableMethods } from '../cart/PaymentMethods';
+import { MethodRequisites } from '../cart/Requisites';
 import { Button } from '../ui/Button';
 import { Field, MoneyInput, Segmented } from '../ui/Field';
 
@@ -115,6 +116,7 @@ export function OrderMoney({ order, busy, run }: { order: Order; busy: string | 
             <MoneyInput value={amount} onChange={setAmount} />
           </Field>
           <Segmented<Receive> value={method} onChange={setMethod} size="sm" options={methods.map((m) => ({ value: m, label: payLabel(m) }))} />
+          <MethodRequisites method={method} />
           <div className="flex justify-between text-[14px]">
             <span className="text-graphite/65">{t('ord.restAfter')}</span>
             <span className={clsx('tabular font-bold', left < 0 && 'text-danger')}>{left < 0 ? t('ord.tooMuch') : money(left)}</span>

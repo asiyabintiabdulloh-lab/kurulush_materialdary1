@@ -103,6 +103,8 @@ export type PaymentMethod = 'cash' | 'card' | 'mbank' | 'odengi' | 'debt';
 export interface PaymentSettings {
   mbank_phone: string;
   mbank_holder: string;
+  /** MBank QR rasmi: "/api/media/12" yoki '' */
+  mbank_qr: string;
   odengi_phone: string;
   card_number: string;
   card_holder: string;
@@ -111,23 +113,31 @@ export interface PaymentSettings {
 
 /** Do'kon rekvizitlari — faqat sozlanganlari keladi */
 export interface PaymentRequisites {
-  mbank?: { phone: string; holder: string | null };
-  odengi?: { phone: string; holder: string | null };
-  card?: { number: string; holder: string | null; bank: string | null };
+  mbank?: TransferTarget;
+  odengi?: TransferTarget;
+  /** Karta: karta raqami va/yoki MBank QR, telefon raqami */
+  card?: TransferTarget;
+}
+
+/** Pul o'tkaziladigan manzil */
+export interface TransferTarget {
+  phone?: string | null;
+  /** Telefon egasi, agar karta egasidan alohida bo'lsa */
+  phone_holder?: string | null;
+  number?: string | null;
+  holder?: string | null;
+  bank?: string | null;
+  qr?: string | null;
 }
 
 /** Buyurtmadan keyin mijozga ko'rsatiladigan to'lov ma'lumoti */
-export interface PaymentInfo {
+export interface PaymentInfo extends TransferTarget {
   method: 'card' | 'mbank' | 'odengi';
   amount: number;
   currency: string;
   reference: string;
   /** amount — zaklat (umumiy summaning bir qismi) */
   is_deposit?: boolean;
-  phone?: string;
-  number?: string;
-  holder?: string | null;
-  bank?: string | null;
 }
 
 export interface Shop {

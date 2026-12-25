@@ -19,6 +19,13 @@ function cardNumber(value) {
   return d.replace(/(\d{4})(?=\d)/g, '$1 ');
 }
 
+/** Faqat ilovaga yuklangan rasm: tashqi havola QR ni almashtirib qo'yishga yo'l ochardi */
+function qrImage(value) {
+  const s = String(value || '').trim();
+  if (s && !/^\/api\/media\/\d+$/.test(s)) throw badRequest('v_one_of', { field: 'mbank_qr' });
+  return s;
+}
+
 /** GET /api/settings/payments (admin) */
 async function getPayments(_req, res) {
   res.json({ settings: await getPaymentSettings() });
@@ -33,6 +40,7 @@ async function updatePayments(req, res) {
     {
       mbank_phone: has('mbank_phone') ? phone(b.mbank_phone, 'phone') : undefined,
       mbank_holder: text('mbank_holder', 120),
+      mbank_qr: has('mbank_qr') ? qrImage(b.mbank_qr) : undefined,
       odengi_phone: has('odengi_phone') ? phone(b.odengi_phone, 'phone') : undefined,
       card_number: has('card_number') ? cardNumber(b.card_number) : undefined,
       card_holder: text('card_holder', 120),

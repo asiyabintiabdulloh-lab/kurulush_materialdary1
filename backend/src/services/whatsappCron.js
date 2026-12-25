@@ -36,7 +36,7 @@ async function footer(lang) {
   const pay = [];
   if (req.mbank) pay.push(`MBank: ${req.mbank.phone}`);
   if (req.odengi) pay.push(`О!Деньги: ${req.odengi.phone}`);
-  if (req.card) pay.push(`${req.card.bank ? `${req.card.bank} ` : ''}${req.card.number}${req.card.holder ? ` (${req.card.holder})` : ''}`);
+  if (req.card?.number) pay.push(`${req.card.bank ? `${req.card.bank} ` : ''}${req.card.number}${req.card.holder ? ` (${req.card.holder})` : ''}`);
   const lines = [];
   if (pay.length) lines.push(t(lang, 'wa_pay_methods'), ...pay.map((p) => `• ${p}`));
   if (config.shop.phone) lines.push(`📞 ${config.shop.phone}`);

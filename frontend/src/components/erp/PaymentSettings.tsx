@@ -9,6 +9,7 @@ import type { PaymentRequisites, PaymentSettings as Settings } from '@/lib/types
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '../ui/Button';
 import { Field, Skeleton } from '../ui/Field';
+import { SingleImageUploader } from '../ui/ImageUploader';
 
 /** Admin: mijozlar pul o'tkazadigan MBank raqami, О!Деньги va karta */
 export function PaymentSettings() {
@@ -64,6 +65,9 @@ export function PaymentSettings() {
           {input('mbank_phone', '+996 555 123 456', true)}
         </Field>
         <Field label={t('set.holder')}>{input('mbank_holder', t('set.holderPh'))}</Field>
+        <Field label={t('set.mbankQr')} hint={t('set.mbankQrHint')}>
+          <SingleImageUploader contain aspect="aspect-square" value={f.mbank_qr || null} onChange={(url) => setF({ ...f, mbank_qr: url ?? '' })} />
+        </Field>
       </div>
 
       <div className="glass space-y-3 rounded-3xl p-4">

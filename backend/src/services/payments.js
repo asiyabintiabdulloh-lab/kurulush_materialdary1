@@ -19,6 +19,7 @@ const Settings = require('../models/Settings');
 const FIELDS = {
   mbank_phone: (p) => p.mbankPhone,
   mbank_holder: (p) => (p.mbankPhone ? p.cardHolder : ''),
+  mbank_qr: () => '', // MBank QR rasmi: /api/media/:id
   odengi_phone: (p) => p.odengiPhone,
   card_number: (p) => p.cardNumber,
   card_holder: (p) => p.cardHolder,
@@ -43,9 +44,20 @@ function savePaymentSettings(values, userId) {
 async function paymentRequisites() {
   const s = await getPaymentSettings();
   const out = {};
-  if (s.mbank_phone) out.mbank = { phone: s.mbank_phone, holder: s.mbank_holder || null };
+  const qr = s.mbank_qr || null;
+  if (s.mbank_phone) out.mbank = { phone: s.mbank_phone, holder: s.mbank_holder || null, qr };
   if (s.odengi_phone) out.odengi = { phone: s.odengi_phone, holder: s.mbank_holder || null };
-  if (s.card_number) out.card = { number: s.card_number, holder: s.card_holder || null, bank: s.card_bank || null };
+  // Karta tanlansa ham MBank QR va raqami chiqadi: mijoz istalgan yo'l bilan o'tkazadi
+  if (s.card_number || s.mbank_phone || qr) {
+    out.card = {
+      number: s.card_number || null,
+      holder: s.card_number ? s.card_holder || null : null,
+      bank: s.card_number ? s.card_bank || null : null,
+      phone: s.mbank_phone || null,
+      phone_holder: s.mbank_holder || null,
+      qr,
+    };
+  }
   return out;
 }
 

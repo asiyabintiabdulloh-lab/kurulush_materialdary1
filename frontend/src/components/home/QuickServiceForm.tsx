@@ -11,6 +11,7 @@ import { money, svcLabel, timeShort, payLabel } from '@/lib/format';
 import { useT, type TKey } from '@/lib/i18n';
 import type { PaymentMethod, ServiceLog, ServiceType } from '@/lib/types';
 import { useAppStore } from '@/store/useAppStore';
+import { MethodRequisites } from '../cart/Requisites';
 import { GlassCard } from '../ui/GlassCard';
 import { Button } from '../ui/Button';
 import { MoneyInput, Segmented } from '../ui/Field';
@@ -172,6 +173,7 @@ export function QuickServiceForm() {
           size="sm"
           options={payOptions.map((m) => ({ value: m, label: payLabel(m) }))}
         />
+        <MethodRequisites method={payment} />
 
         <Button block size="lg" variant={justSaved ? 'bronze' : 'primary'} disabled={!canSave} loading={saving} onClick={save}>
           <AnimatePresence mode="wait" initial={false}>

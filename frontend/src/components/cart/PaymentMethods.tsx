@@ -9,6 +9,7 @@ import { payLabel } from '@/lib/format';
 import { useT, type TKey } from '@/lib/i18n';
 import type { PaymentMethod } from '@/lib/types';
 import { useAppStore } from '@/store/useAppStore';
+import { MethodRequisites } from './Requisites';
 
 /**
  * Qirg'iziston to'lov usullari. Naqd, karta va nasiya doim bor; MBank va О!Деньги admin
@@ -73,6 +74,7 @@ export function PaymentMethods() {
           );
         })}
       </div>
+      <MethodRequisites method={value} />
     </div>
   );
 }
