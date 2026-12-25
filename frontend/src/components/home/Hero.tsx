@@ -25,10 +25,10 @@ export function Hero() {
         className="glass-dark relative overflow-hidden rounded-[30px] p-5"
       >
         <div
-          className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full opacity-60 blur-3xl"
+          className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full opacity-40"
           style={{ background: 'radial-gradient(circle, #C9AD84 0%, transparent 70%)' }}
         />
-        <div className="pointer-events-none absolute -bottom-6 right-0 h-36 w-48 opacity-90 mix-blend-screen">
+        <div className="pointer-events-none absolute -bottom-6 right-0 h-36 w-48 opacity-80">
           <ProductArt category="gates" tint="#C9AD84" ornate bare />
         </div>
         <div className="relative max-w-[62%]">

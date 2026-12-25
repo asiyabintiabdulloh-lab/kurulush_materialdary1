@@ -37,7 +37,7 @@ export function GlassModal({ open, onClose, title, children, actions }: GlassMod
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true">
           <motion.div
-            className="absolute inset-0 bg-graphite-900/35 backdrop-blur-[4px]"
+            className="absolute inset-0 bg-graphite-900/45"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

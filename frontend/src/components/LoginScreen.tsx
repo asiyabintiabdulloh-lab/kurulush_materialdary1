@@ -13,6 +13,12 @@ import { LangSwitch } from './ui/LangSwitch';
 
 const POLL_MS = 2500;
 
+/** https://t.me/bot?start=x -> tg://… : Telegram ilovasi to'g'ridan-to'g'ri ochiladi (t.me ba'zi internetlarda ochilmaydi) */
+function telegramAppUrl(url: string) {
+  const u = new URL(url);
+  return `tg://resolve?domain=${u.pathname.slice(1)}&start=${u.searchParams.get('start')}`;
+}
+
 /** Telegramdan tashqarida (telefon ekranidagi ilova): bot orqali kirish */
 export function LoginScreen({ onDone }: { onDone: () => void }) {
   const t = useT();
@@ -114,14 +120,15 @@ export function LoginScreen({ onDone }: { onDone: () => void }) {
             <div className="tabular mt-1 text-[34px] font-bold tracking-[0.2em]">{login.code}</div>
           </div>
           <a
-            href={login.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={telegramAppUrl(login.url)}
             className="mt-4 flex h-14 w-full items-center justify-center gap-2.5 rounded-[20px] bg-gradient-to-b from-graphite-700 to-graphite-900 text-[16px] font-semibold text-white"
           >
             <Send className="h-5 w-5" /> {t('login.open')}
           </a>
           <p className="mt-2 text-[12.5px] text-steel">{t('login.wait')}</p>
+          <a href={login.url} target="_blank" rel="noopener noreferrer" className="mt-2 text-[13px] font-semibold text-bronze">
+            {t('login.fallback')}
+          </a>
         </>
       )}
 

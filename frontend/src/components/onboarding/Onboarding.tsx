@@ -236,11 +236,7 @@ function Visual({ kind }: { kind: (typeof SLIDES)[number]['visual'] }) {
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 220, damping: 18 }}
     >
-      <motion.div
-        className="absolute inset-0 rounded-full bg-gradient-to-br from-bronze-300/50 to-mist/60 blur-2xl"
-        animate={{ scale: [1, 1.08, 1] }}
-        transition={{ repeat: Infinity, duration: 3 }}
-      />
+      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-bronze-300/40 to-mist/50" />
       <div className="glass relative flex h-40 w-40 items-center justify-center rounded-[44px]">
         <Wrench className="h-16 w-16 text-graphite" strokeWidth={1.5} />
       </div>

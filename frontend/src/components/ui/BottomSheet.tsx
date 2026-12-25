@@ -54,7 +54,7 @@ export function BottomSheet({ open, onClose, title, children, footer, maxHeight 
       {open && (
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
           <motion.div
-            className="absolute inset-0 bg-graphite-900/30 backdrop-blur-[3px]"
+            className="absolute inset-0 bg-graphite-900/45"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
