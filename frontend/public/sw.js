@@ -1,7 +1,7 @@
 /* Minimal service worker — PWA o'rnatish va oflayn qobiq uchun.
    API so'rovlari hech qachon keshlanmaydi. */
-const CACHE = 'temirchi-shell-v1';
-const SHELL = ['/', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'temirchi-shell-v2';
+const SHELL = ['/', '/icon.svg', '/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -24,7 +24,18 @@ self.addEventListener('fetch', (event) => {
 
   // Sahifa: avval tarmoq, oflaynda keshdagi qobiq
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('/')));
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          // Oflayn qobiq doim oxirgi versiya bo'lsin (ilova bitta sahifadan iborat)
+          if (res.ok && url.pathname === '/') {
+            const copy = res.clone();
+            event.waitUntil(caches.open(CACHE).then((c) => c.put('/', copy)));
+          }
+          return res;
+        })
+        .catch(() => caches.match('/'))
+    );
     return;
   }
 

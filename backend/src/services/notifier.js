@@ -9,8 +9,9 @@ const bot = require('../core/bot');
 const config = require('../config/default');
 const User = require('../models/User');
 const { formatMoney } = require('../utils/time');
-const { t } = require('../i18n');
+const { t, unitLabel } = require('../i18n');
 const { printUrl } = require('./printSheet');
+const { cutLabel, fmt, isMeasureUnit } = require('../utils/quantity');
 const background = require('../utils/background');
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -35,19 +36,28 @@ async function broadcast(roles, html, markup) {
 }
 
 function notifyNewOrder(order) {
-  const items = order.items
+  const items = (lang) => order.items
     .map((i) => {
-      const extra = [i.color_name, ...(i.pattern_names || [])].filter(Boolean).join(', ');
-      return `• ${esc(i.product_name)} × ${i.quantity}${extra ? ` <i>(${esc(extra)})</i>` : ''}`;
+      const extra = [cutLabel(i), i.color_name, ...(i.pattern_names || [])].filter(Boolean).join(', ');
+      return `• ${esc(i.product_name)} × ${fmt(i.quantity)}${isMeasureUnit(i.unit) ? ` ${unitLabel(lang, i.unit)}` : ''}${extra ? ` <i>(${esc(extra)})</i>` : ''}`;
     })
     .join('\n');
   const bumps = order.bumps.length ? `\n➕ ${order.bumps.map((b) => esc(b.name)).join(', ')}` : '';
+  const depositLines = (lang) => {
+    if (!order.deposit) return '';
+    const received = order.paid_amount > 0;
+    return (
+      `\n${t(lang, received ? 'staff_deposit' : 'staff_deposit_wait')}: <b>${formatMoney(order.deposit)}</b>` +
+      `\n${t(lang, 'staff_rest')}: <b>${formatMoney(order.total - order.deposit)}</b>`
+    );
+  };
   const html = (lang) =>
     `${t(lang, 'staff_new_order', { id: order.id })}\n\n` +
     `👤 ${esc(order.customer_name)}\n📞 +${esc(order.customer_phone)}\n` +
     (order.address ? `📍 ${esc(order.address)}\n` : '') +
-    `\n${items}${bumps}\n\n` +
+    `\n${items(lang)}${bumps}\n\n` +
     `💰 <b>${formatMoney(order.total)}</b> — ${t(lang, `pay_${order.payment_method}`)}` +
+    depositLines(lang) +
     (order.note ? `\n📝 ${esc(order.note)}` : '');
   // A4 pechat tugmasi (faqat backend https manzilda bo'lsa — PUBLIC_API_URL yoki WEBHOOK_DOMAIN)
   const markup = (lang) => {

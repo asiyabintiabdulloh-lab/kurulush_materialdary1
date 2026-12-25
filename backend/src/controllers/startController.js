@@ -87,7 +87,7 @@ async function me(req, res) {
       name: config.shop.name,
       phone: config.shop.phone,
       currency: config.currency,
-      payments: paymentRequisites(),
+      payments: await paymentRequisites(),
     },
   });
 }

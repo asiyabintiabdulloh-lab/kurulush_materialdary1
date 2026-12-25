@@ -5,11 +5,12 @@ import { ChevronRight, Phone, MapPin, CheckCircle2, Inbox, Printer } from 'lucid
 import clsx from 'clsx';
 import { api, mediaSrc } from '@/lib/api';
 import { haptic, confirmDialog, openExternal } from '@/lib/telegram';
-import { dateTime, money, payLabel, payStatusLabel, phonePretty, STATUS_FLOW, statusLabel } from '@/lib/format';
+import { dateTime, itemQty, itemTitle, money, payLabel, payStatusLabel, phonePretty, STATUS_FLOW, statusLabel } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { Order, OrderStatus } from '@/lib/types';
 import { useAppStore } from '@/store/useAppStore';
 import { BottomSheet } from '../ui/BottomSheet';
+import { OrderMoney } from './OrderMoney';
 import { Button } from '../ui/Button';
 import { EmptyState, Skeleton } from '../ui/Field';
 
@@ -91,12 +92,12 @@ export function OrdersBoard() {
               <div className="mt-1.5 flex items-end justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate text-[15px] font-semibold">{o.customer_name}</div>
-                  <div className="truncate text-[12.5px] text-graphite/60">{o.items.map((i) => `${i.product_name} ×${i.quantity}`).join(', ')}</div>
+                  <div className="truncate text-[12.5px] text-graphite/60">{o.items.map((i) => `${itemTitle(i)} ${itemQty(i)}`).join(', ')}</div>
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="tabular text-[15px] font-bold">{money(o.total, false)}</div>
                   <div className={clsx('text-[11px] font-medium', PAY_TONE[o.payment_status])}>
-                    {payLabel(o.payment_method)} · {payStatusLabel(o.payment_status)}
+                    {payLabel(o.payment_method)} · {o.paid_amount > 0 && o.paid_amount < o.total ? `${t('ord.rest')} ${money(o.total - o.paid_amount, false)}` : payStatusLabel(o.payment_status)}
                   </div>
                 </div>
               </div>
@@ -142,6 +143,7 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
 
   const idx = STATUS_FLOW.indexOf(order.status);
   const next = idx >= 0 && idx < STATUS_FLOW.length - 1 ? STATUS_FLOW[idx + 1] : null;
+  const rest = order.total - order.paid_amount;
   const closed = order.status === 'completed' || order.status === 'cancelled';
 
   return (
@@ -175,7 +177,7 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
             <div key={k} className="flex justify-between gap-3 px-3.5 py-2.5">
               <div className="min-w-0">
                 <div className="text-[14px] font-medium">
-                  {i.product_name} <span className="text-steel">×{i.quantity}</span>
+                  {itemTitle(i)} <span className="text-steel">{itemQty(i)}</span>
                 </div>
                 {(i.color_name || i.pattern_names?.length > 0) && (
                   <div className="text-[12px] text-steel">{[i.color_name, ...(i.pattern_names ?? [])].filter(Boolean).join(' · ')}</div>
@@ -196,15 +198,7 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl bg-white/60 px-3.5 py-3 text-[14px]">
-          <span className="text-graphite/70">
-            {payLabel(order.payment_method)}
-            {order.payment_method !== 'cash' && order.payment_method !== 'debt' && (
-              <span className="block text-[11.5px] text-steel">{t('ord.ref', { ref: `#${order.id}` })}</span>
-            )}
-          </span>
-          <span className={clsx('font-semibold', PAY_TONE[order.payment_status])}>{payStatusLabel(order.payment_status)}</span>
-        </div>
+        <OrderMoney order={order} busy={busy} run={run} />
 
         {/* A4 varaq: tashqi brauzerda ochiladi (Telegram ichida pechat ishlamaydi) */}
         <Button
@@ -235,7 +229,11 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
                 block
                 size="lg"
                 loading={busy === 'next'}
-                onClick={() => run('next', () => api.patch(`/orders/${order.id}/status`, { status: next }), t('ord.statusChanged', { status: statusLabel(next) }))}
+                onClick={async () => {
+                  // Yakunlashda ostatok to'liq olingan deb kirimga yoziladi — avval so'raymiz
+                  if (next === 'completed' && rest > 0 && order.payment_status !== 'debt' && !(await confirmDialog(t('ord.confirmDone', { rest: money(rest) })))) return;
+                  run('next', () => api.patch(`/orders/${order.id}/status`, { status: next }), t('ord.statusChanged', { status: statusLabel(next) }));
+                }}
               >
                 {next === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : null}
                 {next === 'completed' ? t('ord.markDone') : t('ord.nextStep', { status: statusLabel(next) })}
@@ -243,8 +241,8 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
               </Button>
             )}
             {(order.payment_status === 'unpaid' || order.payment_status === 'pending') && (
-              <Button block variant="bronze" loading={busy === 'paid'} onClick={() => run('paid', () => api.post(`/orders/${order.id}/paid`), t('ord.paid'))}>
-                {t('ord.paid')}
+              <Button block variant="glass" loading={busy === 'paid'} onClick={() => run('paid', () => api.post(`/orders/${order.id}/paid`), t('ord.paid'))}>
+                {t('ord.restPaid', { rest: money(rest) })}
               </Button>
             )}
             <Button
@@ -253,7 +251,7 @@ function OrderSheet({ order, onClose, onChanged }: { order: Order | null; onClos
               size="sm"
               loading={busy === 'cancel'}
               onClick={async () => {
-                if (await confirmDialog(t('ord.confirmCancel', { id: order.id }))) {
+                if (await confirmDialog(order.paid_amount > 0 && order.payment_status !== 'debt' ? t('ord.confirmCancelPaid', { id: order.id, paid: money(order.paid_amount) }) : t('ord.confirmCancel', { id: order.id }))) {
                   run('cancel', () => api.patch(`/orders/${order.id}/status`, { status: 'cancelled' }), t('ord.cancelled'));
                 }
               }}

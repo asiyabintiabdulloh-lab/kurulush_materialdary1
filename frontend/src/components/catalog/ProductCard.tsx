@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { Plus, Check, Pencil, ShieldCheck } from 'lucide-react';
+import { Plus, Check, Pencil, Scissors } from 'lucide-react';
 import { money, unitLabel } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { haptic } from '@/lib/telegram';
@@ -24,6 +24,8 @@ export function ProductCard({ product }: { product: Product }) {
   const quickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
     haptic.press();
+    // Profil / list: avval butun, yarim yoki o'lcham tanlanadi
+    if (product.cut_mode) return openProduct(product.id);
     addToCart({
       product_id: product.id,
       quantity: 1,
@@ -53,9 +55,9 @@ export function ProductCard({ product }: { product: Product }) {
       >
         <div className="relative aspect-square">
           <ProductArt category={product.category} imageUrl={product.image_url} alt={product.name} ornate={product.category === 'gates' && product.price > 12e6} />
-          {product.warranty_years >= 5 && (
+          {product.cut_mode && (
             <span className="chip glass absolute left-2.5 top-2.5 !px-2 text-[10.5px] text-graphite/80">
-              <ShieldCheck className="h-3 w-3" /> {t('card.warrantyYears', { n: product.warranty_years })}
+              <Scissors className="h-3 w-3" /> {t('cut.badge')}
             </span>
           )}
           {isAdminRole(user) && (

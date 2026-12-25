@@ -107,8 +107,13 @@ const Debt = {
       );
 
       // Buyurtmaga bog'langan nasiya to'liq yopilsa — buyurtma ham to'langan bo'ladi
-      if (fullyPaid && debt.order_id) {
-        await client.query(`UPDATE orders SET payment_status = 'paid' WHERE id = $1`, [debt.order_id]);
+      if (debt.order_id) {
+        await client.query(
+          `UPDATE orders SET paid_amount = LEAST(total, paid_amount + $2),
+                  payment_status = CASE WHEN $3 THEN 'paid'::payment_status ELSE payment_status END
+           WHERE id = $1`,
+          [debt.order_id, amount, fullyPaid]
+        );
       }
 
       return { fullyPaid };

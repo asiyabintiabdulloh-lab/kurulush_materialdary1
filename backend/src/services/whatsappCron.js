@@ -31,8 +31,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Xabar debt.lang tilida (ru / ky / uz-kirill) tuziladi
 
 /** Qirg'iziston to'lov rekvizitlari: MBank, О!Деньги, karta */
-function footer(lang) {
-  const req = paymentRequisites();
+async function footer(lang) {
+  const req = await paymentRequisites();
   const pay = [];
   if (req.mbank) pay.push(`MBank: ${req.mbank.phone}`);
   if (req.odengi) pay.push(`О!Деньги: ${req.odengi.phone}`);
@@ -44,7 +44,7 @@ function footer(lang) {
   return lines.join('\n');
 }
 
-function preDueMessage(debt) {
+async function preDueMessage(debt) {
   const lang = debt.lang;
   return [
     `${t(lang, 'wa_greeting', { name: debt.customer_name })} 😊`,
@@ -54,13 +54,13 @@ function preDueMessage(debt) {
     '',
     t(lang, 'wa_pre_due_tail'),
     '',
-    footer(lang),
+    await footer(lang),
   ]
     .filter((l) => l !== null)
     .join('\n');
 }
 
-function dueMessage(debt) {
+async function dueMessage(debt) {
   const lang = debt.lang;
   const overdue = Number(debt.overdue_days) || 0;
   const head =
@@ -75,7 +75,7 @@ function dueMessage(debt) {
     '',
     t(lang, 'wa_due_tail'),
     '',
-    footer(lang),
+    await footer(lang),
   ]
     .filter((l) => l !== null)
     .join('\n');
@@ -108,7 +108,7 @@ async function deliver(debts, kind, sentFor, buildMessage) {
   let sent = 0;
   let failed = 0;
   for (const debt of debts) {
-    const { ok, response } = await sendWhatsApp(debt.whatsapp_phone, buildMessage(debt));
+    const { ok, response } = await sendWhatsApp(debt.whatsapp_phone, await buildMessage(debt));
     await Debt.recordReminder(debt.id, kind, sentFor, ok, response);
     if (ok) sent++;
     else {
@@ -162,7 +162,7 @@ async function sendManualReminder(debtId) {
   );
   if (!debt) return { ok: false, response: t(debt && debt.lang, 'open_debt_not_found') };
   const isDue = debt.due_date <= todayLocal();
-  return sendWhatsApp(debt.whatsapp_phone, isDue ? dueMessage(debt) : preDueMessage(debt));
+  return sendWhatsApp(debt.whatsapp_phone, await (isDue ? dueMessage(debt) : preDueMessage(debt)));
 }
 
 function localHour() {

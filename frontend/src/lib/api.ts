@@ -1,5 +1,7 @@
 import { initData } from './telegram';
 import { getLang, translate } from './i18n';
+import { sessionToken, setSessionToken } from './session';
+import { useAppStore } from '@/store/useAppStore';
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 /** API serverining manzili (rasmlar uchun): "http://localhost:4000" */
@@ -21,10 +23,24 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'X-Lang': getLang() };
+/** Telegram ichida — initData, telefon ekranidagi ilovada — bot orqali olingan sessiya */
+function authHeader(): Record<string, string> {
   const data = initData();
-  if (data) headers.Authorization = `tma ${data}`;
+  if (data) return { Authorization: `tma ${data}` };
+  const token = sessionToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** Sessiya tugagan bo'lsa — kirish ekraniga */
+function checkSession(status: number) {
+  if (status === 401 && !initData() && sessionToken()) {
+    setSessionToken(null);
+    useAppStore.getState().signOut();
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'X-Lang': getLang(), ...authHeader() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;
@@ -40,6 +56,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 
   const json = await res.json().catch(() => ({}));
+  checkSession(res.status);
   if (!res.ok) throw new ApiError(res.status, json.error || translate(getLang(), 'err.generic', { status: res.status }));
   return json as T;
 }
@@ -53,9 +70,7 @@ const qs = (params: Record<string, string | number | undefined | null | boolean>
 
 /** Rasm yuklash: xom baytlar (Content-Type: image/jpeg|webp|png) -> { url: "/api/media/12" } */
 async function uploadImage(blob: Blob, size?: { w: number; h: number }) {
-  const headers: Record<string, string> = { 'X-Lang': getLang(), 'Content-Type': blob.type };
-  const data = initData();
-  if (data) headers.Authorization = `tma ${data}`;
+  const headers: Record<string, string> = { 'X-Lang': getLang(), 'Content-Type': blob.type, ...authHeader() };
   const q = size ? `?w=${size.w}&h=${size.h}` : '';
   let res: Response;
   try {
@@ -64,6 +79,7 @@ async function uploadImage(blob: Blob, size?: { w: number; h: number }) {
     throw new ApiError(0, translate(getLang(), 'err.network'));
   }
   const json = await res.json().catch(() => ({}));
+  checkSession(res.status);
   if (!res.ok) throw new ApiError(res.status, json.error || translate(getLang(), 'err.generic', { status: res.status }));
   return json.media as { id: number; url: string };
 }

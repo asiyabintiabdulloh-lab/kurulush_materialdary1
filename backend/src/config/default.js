@@ -45,6 +45,7 @@ const config = {
 
   telegram: {
     botToken: process.env.BOT_TOKEN || '',
+    botUsername: (process.env.BOT_USERNAME || '').replace(/^@/, ''),
     adminIds: list(process.env.ADMIN_TELEGRAM_IDS).map(String),
     webhookDomain: webhookDomain(),
     webhookSecret: process.env.WEBHOOK_SECRET || derivedSecret(process.env.BOT_TOKEN),

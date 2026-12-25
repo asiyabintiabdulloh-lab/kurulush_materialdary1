@@ -2,15 +2,18 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, ShieldCheck, Ruler, Layers, Paintbrush, Box, Hammer, ShoppingBag } from 'lucide-react';
+import { Ruler, Layers, Paintbrush, Box, Hammer, ShoppingBag } from 'lucide-react';
 import { catLabel, money, unitLabel } from '@/lib/format';
 import { mediaSrc } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import type { Product } from '@/lib/types';
 import { haptic } from '@/lib/telegram';
 import { unitPriceFor, useAppStore } from '@/store/useAppStore';
+import { cutPrice, isMeasureUnit, lineTotal, type Cut } from '@/lib/quantity';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
+import { QuantityStepper } from '../ui/QuantityStepper';
+import { CutPicker } from './CutPicker';
 import { ProductArt } from './ProductArt';
 import { ColorAndPatternPicker } from './ColorAndPatternPicker';
 
@@ -28,6 +31,8 @@ export function ProductSheet() {
   const [colorId, setColorId] = useState<number | null>(null);
   const [patternIds, setPatternIds] = useState<number[]>([]);
   const [qty, setQty] = useState(1);
+  // null — butun, undefined — kiritilgan o'lcham hali noto'g'ri
+  const [cut, setCut] = useState<Cut | null | undefined>(null);
 
   // Yangi mahsulot ochilganda tanlovlarni tiklash
   useEffect(() => {
@@ -35,6 +40,7 @@ export function ProductSheet() {
     setColorId(product.customizable ? catalog?.colors[0]?.id ?? null : null);
     setPatternIds([]);
     setQty(1);
+    setCut(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
@@ -43,16 +49,29 @@ export function ProductSheet() {
   const unitPrice = useMemo(() => {
     if (!product || !catalog) return 0;
     const deltas = patternIds.map((pid) => catalog.patterns.find((p) => p.id === pid)?.price_delta ?? 0);
-    return unitPriceFor(product, color?.price_delta ?? 0, deltas);
-  }, [product, catalog, color, patternIds]);
+    const base = product.cut_mode && cut ? cutPrice(product, cut.length, cut.width) : product.price;
+    return unitPriceFor(product, color?.price_delta ?? 0, deltas, base);
+  }, [product, catalog, color, patternIds, cut]);
 
-  const total = unitPrice * qty;
+  const total = lineTotal(unitPrice, qty);
   const close = () => openProduct(null);
 
   const add = (goToCart: boolean) => {
     if (!product) return;
+    if (cut === undefined) {
+      haptic.error();
+      toast(t('cut.wrong'), 'error');
+      return;
+    }
     haptic.success();
-    addToCart({ product_id: product.id, quantity: qty, color_id: product.customizable ? colorId : null, pattern_ids: product.customizable ? patternIds : [] });
+    addToCart({
+      product_id: product.id,
+      quantity: qty,
+      color_id: product.customizable ? colorId : null,
+      pattern_ids: product.customizable ? patternIds : [],
+      cut_length_m: cut?.length ?? null,
+      cut_width_m: cut?.width ?? null,
+    });
     close();
     if (goToCart) setTab('cart');
     else toast(t('ps.addedToCart'), 'ok');
@@ -78,15 +97,7 @@ export function ProductSheet() {
       footer={
         product && (
           <div className="flex items-center gap-3">
-            <div className="glass flex h-14 items-center rounded-[20px] px-1">
-              <button aria-label={t('ps.decrease')} onClick={() => { haptic.select(); setQty((q) => Math.max(1, q - 1)); }} className="flex h-12 w-10 items-center justify-center">
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="tabular w-7 text-center text-[16px] font-semibold">{qty}</span>
-              <button aria-label={t('ps.increase')} onClick={() => { haptic.select(); setQty((q) => Math.min(1000, q + 1)); }} className="flex h-12 w-10 items-center justify-center">
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
+            <QuantityStepper value={qty} onChange={setQty} fractional={isMeasureUnit(product.unit)} />
             <Button size="lg" className="flex-1 !px-3" onClick={() => add(true)} icon={<ShoppingBag className="h-5 w-5" />}>
               <span className="flex flex-col items-start leading-tight">
                 <span className="text-[13px] font-medium opacity-75">{t('ps.toCart')}</span>
@@ -130,7 +141,7 @@ export function ProductSheet() {
             <h2 className="text-[24px] font-bold leading-tight tracking-[-0.03em]">{product.name}</h2>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="tabular text-[20px] font-bold tracking-[-0.02em]">{money(unitPrice)}</span>
-              <span className="text-[13px] text-steel">/ {unitLabel(product.unit)}</span>
+              <span className="text-[13px] text-steel">/ {cut ? t('cut.piece') : unitLabel(product.unit)}</span>
               {unitPrice > product.price && (
                 <span className="tabular text-[13px] text-steel">{t('ps.base', { price: money(product.price, false) })}</span>
               )}
@@ -138,24 +149,14 @@ export function ProductSheet() {
             {product.description && <p className="mt-2.5 text-[15px] leading-relaxed text-graphite/70">{product.description}</p>}
           </div>
 
-          {(product.warranty_years > 0 || product.category !== 'materials') && (
-            <div className="grid grid-cols-2 gap-2">
-              {product.warranty_years > 0 && (
-                <div className="flex items-center gap-2.5 rounded-2xl bg-ok/[0.08] p-3">
-                  <ShieldCheck className="h-5 w-5 shrink-0 text-ok" />
-                  <div className="text-[12.5px] font-semibold leading-tight text-ok">
-                    {t('ps.antiRust', { n: Math.min(product.warranty_years, 5) })}
-                  </div>
-                </div>
-              )}
-              {product.category !== 'materials' && (
-                <div className="flex items-center gap-2.5 rounded-2xl bg-bronze-100/70 p-3">
-                  <Ruler className="h-5 w-5 shrink-0 text-bronze-700" />
-                  <div className="text-[12.5px] font-semibold leading-tight text-bronze-700">{t('ps.freeMeasure')}</div>
-                </div>
-              )}
+          {product.category !== 'materials' && (
+            <div className="flex items-center gap-2.5 rounded-2xl bg-bronze-100/70 p-3">
+              <Ruler className="h-5 w-5 shrink-0 text-bronze-700" />
+              <div className="text-[12.5px] font-semibold leading-tight text-bronze-700">{t('ps.freeMeasure')}</div>
             </div>
           )}
+
+          {product.cut_mode && <CutPicker key={product.id} product={product} onChange={setCut} />}
 
           {product.customizable && (
             <ColorAndPatternPicker

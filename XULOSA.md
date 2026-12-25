@@ -44,7 +44,7 @@ Mijoz Qirg'izistondan. Ilova **mijoz uchun** yasalgan, unga topshirilishi kerak.
 2. **Mijozdan olinadigan ma'lumotlar:**
    - **bot tokeni** — @BotFather'da ochiladi. Bot mijoz nomida bo'lgani ma'qul, buning uchun Transfer Ownership qilinadi;
    - mijozning **Telegram ID** raqami — `ADMIN_TELEGRAM_IDS` ga yoziladi, shu odam admin bo'ladi;
-   - **to'lov rekvizitlari:** `PAY_MBANK_PHONE`, `PAY_ODENGI_PHONE`, `PAY_CARD_NUMBER`, `PAY_CARD_HOLDER`, `PAY_CARD_BANK`. Bo'sh qolgan usul ilovada ko'rinmaydi;
+   - **to'lov rekvizitlari:** `PAY_MBANK_PHONE`, `PAY_ODENGI_PHONE`, `PAY_CARD_NUMBER`, `PAY_CARD_HOLDER`, `PAY_CARD_BANK`. Endi ularni admin ilovaning o'zida ham kiritadi (Boshqaruv → To'lov). Raqami yo'q MBank va О!Деньги ko'rinmaydi;
    - `SHOP_PHONE` — ustaxona telefoni;
    - **WhatsApp uchun Green-API:** mijozning raqami QR-kod orqali ulanadi, keyin `WHATSAPP_PROVIDER=greenapi` qilinadi va token hamda instance ID qo'yiladi.
 3. **Hal qilinishi kerak:** hosting kimning akkauntida bo'ladi?

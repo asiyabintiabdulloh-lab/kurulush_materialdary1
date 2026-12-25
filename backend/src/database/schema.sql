@@ -131,6 +131,10 @@ CREATE INDEX IF NOT EXISTS idx_products_category ON products(category) WHERE is_
 ALTER TABLE products ADD COLUMN IF NOT EXISTS i18n JSONB NOT NULL DEFAULT '{}';
 -- Qo'shimcha rasmlar (asosiy rasm — image_url)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery TEXT[] NOT NULL DEFAULT '{}';
+-- Kesib sotish: 'length' — uzunlik bo'yicha (profil, truba, armatura), 'sheet' — list (bo'yi × eni), NULL — faqat butun
+ALTER TABLE products ADD COLUMN IF NOT EXISTS cut_mode VARCHAR(8) CHECK (cut_mode IN ('length','sheet'));
+ALTER TABLE products ADD COLUMN IF NOT EXISTS piece_length_m NUMERIC(8,3) CHECK (piece_length_m > 0);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS piece_width_m  NUMERIC(8,3) CHECK (piece_width_m > 0);
 DROP TRIGGER IF EXISTS trg_products_updated ON products;
 CREATE TRIGGER trg_products_updated BEFORE UPDATE ON products
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -220,6 +224,9 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lang VARCHAR(2);
+-- Zaklat: deposit — kelishilgan (kutilayotgan) summa, paid_amount — haqiqatda olingan pul. Ostatok = total - paid_amount
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS deposit     NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (deposit >= 0);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (paid_amount >= 0);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
 DROP TRIGGER IF EXISTS trg_orders_updated ON orders;
@@ -242,6 +249,27 @@ CREATE TABLE IF NOT EXISTS order_items (
   line_total     NUMERIC(14,2) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+-- Kasr miqdor (2,5 m) va kesim o'lchami (bitta bo'lak uchun, metrda)
+DO $$ BEGIN
+  IF (SELECT data_type FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'order_items' AND column_name = 'quantity') = 'integer' THEN
+    ALTER TABLE order_items ALTER COLUMN quantity TYPE NUMERIC(12,3);
+  END IF;
+END $$;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS unit         VARCHAR(24);
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS cut_length_m NUMERIC(8,3);
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS cut_width_m  NUMERIC(8,3);
+
+-- Buyurtma bo'yicha olingan to'lovlar: zaklat va ostatok (nasiya to'lovlari — debt_payments da)
+CREATE TABLE IF NOT EXISTS order_payments (
+  id          SERIAL PRIMARY KEY,
+  order_id    INTEGER        NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  amount      NUMERIC(14,2)  NOT NULL CHECK (amount > 0),
+  method      payment_method NOT NULL DEFAULT 'cash',
+  user_id     INTEGER        REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_order_payments_order ON order_payments(order_id);
 
 CREATE TABLE IF NOT EXISTS order_bump_items (
   id        SERIAL PRIMARY KEY,
@@ -370,6 +398,39 @@ CREATE TABLE IF NOT EXISTS debt_reminders (
   UNIQUE (debt_id, kind, sent_for)
 );
 
+-- ---------------------------------------------------------------------
+-- APP_SETTINGS — admin ilovadan o'zgartiradigan sozlamalar (MBank raqami va h.k.)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_settings (
+  key         VARCHAR(64) PRIMARY KEY,
+  value       TEXT        NOT NULL DEFAULT '',
+  updated_by  INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------------------------------------------------------------------
+-- PWA: telefon ekranidagi ilovaga (Telegramdan tashqarida) bot orqali kirish.
+-- Sirlar faqat SHA-256 ko'rinishida saqlanadi.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS login_requests (
+  id           VARCHAR(32) PRIMARY KEY,
+  secret_hash  CHAR(64)    NOT NULL,
+  code         VARCHAR(4)  NOT NULL,
+  user_id      INTEGER     REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS app_sessions (
+  token_hash   CHAR(64)    PRIMARY KEY,
+  user_id      INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Zaklat qo'shilishidan oldin to'langan buyurtmalar: to'liq to'langan hisoblanadi
+UPDATE orders SET paid_amount = total WHERE payment_status = 'paid' AND paid_amount < total;
+UPDATE orders o SET paid_amount = d.paid_amount FROM debts d
+ WHERE d.order_id = o.id AND o.payment_status = 'debt' AND d.paid_amount > 0 AND o.paid_amount = 0;
+
 -- =====================================================================
 --  BOSHLANG'ICH MA'LUMOTLAR (faqat bo'sh jadvalga). Narxlar — KGS (сом).
 --  Asosiy ustunlar rus tilida; i18n JSONB — ru / ky / uz (kirill) tarjimalari.
@@ -446,3 +507,22 @@ INSERT INTO inventory (sku, name, category, unit, quantity, min_quantity, cost_p
   ('GRN-GF', 'Грунт ГФ-021 (20 кг)', 'Краска', 'bucket', 7, 4, 2150, 2550),
   ('DSK-230', 'Отрезной диск 230 мм', 'Расходники', 'pcs', 45, 20, 125, 170)
 ON CONFLICT (name) DO NOTHING;
+
+-- Profil / list / armaturaga kesish o'lchamlarini "Ўлчами" maydonidan bir marta to'ldirish
+-- ("6 м" -> uzunlik, "1,25 × 2,5 м" -> list). Keyin admin har bir mahsulotda o'zi o'zgartiradi.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'migration_cut_sizes') THEN
+    UPDATE products SET cut_mode = 'length',
+           piece_length_m = replace(substring(dimensions FROM '^\s*(\d+(?:[.,]\d+)?)\s*м\s*$'), ',', '.')::numeric
+     WHERE category = 'materials' AND unit = 'pcs' AND cut_mode IS NULL
+       AND dimensions ~ '^\s*0*[1-9]\d{0,2}([.,]\d+)?\s*м\s*$';
+    UPDATE products SET cut_mode = 'sheet',
+           piece_length_m = GREATEST(replace((regexp_match(dimensions, '(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)'))[1], ',', '.')::numeric,
+                                     replace((regexp_match(dimensions, '(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)'))[2], ',', '.')::numeric),
+           piece_width_m  = LEAST(replace((regexp_match(dimensions, '(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)'))[1], ',', '.')::numeric,
+                                  replace((regexp_match(dimensions, '(\d+(?:[.,]\d+)?)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)'))[2], ',', '.')::numeric)
+     WHERE category = 'materials' AND unit = 'pcs' AND cut_mode IS NULL
+       AND dimensions ~ '^\s*[1-9]\d{0,1}([.,]\d+)?\s*[×xх*]\s*[1-9]\d{0,1}([.,]\d+)?\s*м\s*$';
+    INSERT INTO app_settings (key, value) VALUES ('migration_cut_sizes', 'done');
+  END IF;
+END $$;

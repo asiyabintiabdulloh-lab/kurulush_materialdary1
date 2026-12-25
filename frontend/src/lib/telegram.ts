@@ -88,7 +88,13 @@ export const haptic = {
 export function openExternal(url: string) {
   const app = tg();
   if (app) app.openLink(url);
-  else window.open(url, '_blank', 'noopener');
+  else if (/^(tel|mailto):/.test(url)) window.location.href = url;
+  else {
+    // iOS kutilgandan keyingi yangi oynani bloklashi mumkin — unda shu oynada ochamiz
+    const w = window.open(url, '_blank');
+    if (w) w.opener = null;
+    else window.location.assign(url);
+  }
 }
 
 export function confirmDialog(message: string): Promise<boolean> {
@@ -100,45 +106,66 @@ export function confirmDialog(message: string): Promise<boolean> {
 }
 
 // ------------------------------------------------------------------
-// "Asosiy ekranga qo'shish" — Telegram (Bot API 8.0+) yoki brauzer PWA
+// Ilovani telefon ekraniga o'rnatish (PWA) yoki Telegram yorlig'i (Bot API 8.0+)
 // ------------------------------------------------------------------
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 let deferredPrompt: BIPEvent | null = null;
+let justInstalled = false;
+const installListeners = new Set<() => void>();
+const notifyInstall = () => installListeners.forEach((cb) => cb());
 
 if (typeof window !== 'undefined') {
+  // layout.tsx dagi skript ilovadan oldin ushlab qolgan hodisa
+  deferredPrompt = (window as Window & { __installPrompt?: BIPEvent }).__installPrompt ?? null;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e as BIPEvent;
+    notifyInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    justInstalled = true;
+    notifyInstall();
   });
 }
 
-export type HomeScreenSupport = 'telegram' | 'pwa' | 'ios-manual' | 'added' | 'none';
+/**
+ * installed — telefon ekranidagi ilova ichida; prompt — brauzer o'zi o'rnatadi (Android Chrome);
+ * ios / menu — qo'lda; telegram — avval oddiy brauzerda ochish kerak
+ */
+export type InstallSupport = 'installed' | 'prompt' | 'ios' | 'menu' | 'telegram';
 
-export function homeScreenSupport(): Promise<HomeScreenSupport> {
-  const app = tg();
-  if (app?.addToHomeScreen && app.isVersionAtLeast('8.0')) {
-    return new Promise((resolve) => {
-      if (!app.checkHomeScreenStatus) return resolve('telegram');
-      app.checkHomeScreenStatus((s) => resolve(s === 'added' ? 'added' : s === 'unsupported' ? 'none' : 'telegram'));
-    });
-  }
-  if (typeof window !== 'undefined') {
-    if (window.matchMedia('(display-mode: standalone)').matches) return Promise.resolve('added');
-    if (deferredPrompt) return Promise.resolve('pwa');
-    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return Promise.resolve('ios-manual');
-  }
-  return Promise.resolve('none');
+export function installSupport(): InstallSupport {
+  if (tg()) return 'telegram';
+  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (justInstalled || iosStandalone || window.matchMedia('(display-mode: standalone)').matches) return 'installed';
+  if (deferredPrompt) return 'prompt';
+  // iPadOS o'zini Mac deb tanishtiradi
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'menu';
 }
 
-export async function addToHomeScreen(): Promise<HomeScreenSupport> {
-  const support = await homeScreenSupport();
-  if (support === 'telegram') {
-    tg()?.addToHomeScreen?.();
-  } else if (support === 'pwa' && deferredPrompt) {
-    await deferredPrompt.prompt();
-    deferredPrompt = null;
-  }
-  return support;
+export function onInstallChange(cb: () => void) {
+  installListeners.add(cb);
+  return () => {
+    installListeners.delete(cb);
+  };
+}
+
+export async function promptInstall() {
+  const e = deferredPrompt;
+  if (!e) return;
+  // Hodisa bir martalik: rad etilsa, brauzer keyinroq yangisini yuboradi
+  deferredPrompt = null;
+  await e.prompt();
+  await e.userChoice.catch(() => null);
+  notifyInstall();
+}
+
+/** Telegram ichidagi ilovaga yorliq (PWA emas — bosilganda Telegram ochiladi) */
+export function addTelegramShortcut() {
+  const app = tg();
+  if (app?.addToHomeScreen && app.isVersionAtLeast('8.0')) app.addToHomeScreen();
 }
 
 // ------------------------------------------------------------------

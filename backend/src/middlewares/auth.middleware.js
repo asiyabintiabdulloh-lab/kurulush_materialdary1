@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const config = require('../config/default');
 const User = require('../models/User');
+const Session = require('../models/Session');
 const { HttpError } = require('../utils/http');
 const { normalizeLang } = require('../i18n');
 
@@ -67,9 +68,17 @@ function extractInitData(req) {
 async function authenticate(req, _res, next) {
   try {
     const initData = extractInitData(req);
+    const bearer = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '');
     let tgUser = null;
+    let user = null;
 
-    if (initData) {
+    if (bearer) {
+      // Telefon ekraniga o'rnatilgan ilova (PWA) — bot orqali tasdiqlangan sessiya
+      const userId = await Session.findUserId(bearer[1]);
+      user = userId ? await User.findById(userId) : null;
+      if (!user) throw new HttpError(401, 'session_expired');
+      req.sessionToken = bearer[1];
+    } else if (initData) {
       const verified = verifyInitData(initData, config.telegram.botToken, config.telegram.initDataTtl);
       if (!verified) throw new HttpError(401, 'auth_invalid');
       tgUser = verified.user;
@@ -80,7 +89,7 @@ async function authenticate(req, _res, next) {
       throw new HttpError(401, 'auth_open_in_tg');
     }
 
-    const user = await User.upsertFromTelegram(tgUser, config.telegram.adminIds);
+    if (!user) user = await User.upsertFromTelegram(tgUser, config.telegram.adminIds);
     if (!user.is_active) throw new HttpError(403, 'blocked');
     req.user = user;
     // Sarlavha yuborilmagan bo'lsa — profilda saqlangan til

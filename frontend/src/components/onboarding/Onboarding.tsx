@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import { useState } from 'react';
-import { ArrowRight, Paintbrush, Ruler, ShieldCheck, Sparkles, Star, Wrench, LayoutGrid } from 'lucide-react';
+import { ArrowRight, Paintbrush, Ruler, Sparkles, Star, Wrench, LayoutGrid } from 'lucide-react';
 import { api } from '@/lib/api';
 import { haptic } from '@/lib/telegram';
 import { useAppStore } from '@/store/useAppStore';
@@ -192,12 +192,11 @@ function Visual({ kind }: { kind: (typeof SLIDES)[number]['visual'] }) {
   if (kind === 'proof') {
     const stats = [
       { value: t('ob.stat1.value'), label: t('ob.stat1.label') },
-      { value: t('ob.stat2.value'), label: t('ob.stat2.label') },
       { value: t('ob.stat3.value'), label: t('ob.stat3.label') },
     ];
     return (
       <div className="w-full max-w-[360px]">
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           {stats.map((s, i) => (
             <motion.div
               key={s.label}
@@ -226,9 +225,6 @@ function Visual({ kind }: { kind: (typeof SLIDES)[number]['visual'] }) {
             </div>
           ))}
         </motion.div>
-        <div className="mt-3 flex items-center justify-center gap-2 text-[13px] text-steel">
-          <ShieldCheck className="h-4 w-4" /> {t('ob.proofFooter')}
-        </div>
       </div>
     );
   }

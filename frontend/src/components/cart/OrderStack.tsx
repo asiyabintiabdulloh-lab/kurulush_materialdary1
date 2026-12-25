@@ -2,10 +2,12 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { useT } from '@/lib/i18n';
-import { Minus, Plus, Trash2 } from 'lucide-react';
-import { money } from '@/lib/format';
+import { Scissors, Trash2 } from 'lucide-react';
+import { money, unitLabel } from '@/lib/format';
+import { cutLabel, decimal, isMeasureUnit } from '@/lib/quantity';
 import { haptic } from '@/lib/telegram';
 import { useAppStore, type PricedLine } from '@/store/useAppStore';
+import { QuantityStepper } from '../ui/QuantityStepper';
 import { ProductArt } from '../catalog/ProductArt';
 
 /** Tanlangan mahsulotlar — rang va naqshlari bilan */
@@ -47,8 +49,13 @@ export function OrderStack({ lines }: { lines: PricedLine[] }) {
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              {(colorName || patternNames.length > 0) && (
+              {(colorName || patternNames.length > 0 || item.cut_length_m) && (
                 <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {item.cut_length_m && (
+                    <span className="chip bg-black/[0.045] !py-0.5 text-[11px] text-graphite/75">
+                      <Scissors className="h-3 w-3" /> {cutLabel(item)}
+                    </span>
+                  )}
                   {colorName && (
                     <span className="chip bg-black/[0.045] !py-0.5 text-[11px] text-graphite/75">
                       <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: colorHex ?? '#888' }} />
@@ -65,17 +72,14 @@ export function OrderStack({ lines }: { lines: PricedLine[] }) {
               <div className="mt-auto flex items-end justify-between pt-2">
                 <div>
                   <div className="tabular text-[15px] font-bold tracking-[-0.02em]">{money(lineTotal)}</div>
-                  {item.quantity > 1 && <div className="tabular text-[11px] text-steel">{money(unitPrice, false)} × {item.quantity}</div>}
+                  {item.quantity !== 1 && (
+                    <div className="tabular text-[11px] text-steel">
+                      {money(unitPrice, false)} × {decimal(item.quantity)}
+                      {isMeasureUnit(product.unit) && ` ${unitLabel(product.unit)}`}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center rounded-full bg-black/[0.05]">
-                  <button aria-label={t('cart.decrease')} onClick={() => { haptic.select(); setQuantity(item.key, item.quantity - 1); }} className="flex h-8 w-8 items-center justify-center">
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="tabular w-6 text-center text-[14px] font-semibold">{item.quantity}</span>
-                  <button aria-label={t('cart.increase')} onClick={() => { haptic.select(); setQuantity(item.key, item.quantity + 1); }} className="flex h-8 w-8 items-center justify-center">
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <QuantityStepper size="sm" min={0} value={item.quantity} onChange={(q) => setQuantity(item.key, q)} fractional={isMeasureUnit(product.unit)} />
               </div>
             </div>
           </motion.div>

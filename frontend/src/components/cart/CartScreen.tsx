@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { haptic } from '@/lib/telegram';
 import { money, payLabel, todayISO, userName } from '@/lib/format';
 import type { Order, PaymentInfo } from '@/lib/types';
+import { cartCount } from '@/lib/quantity';
 import { useT } from '@/lib/i18n';
 import { PaymentPanel } from './PaymentPanel';
 import { isStaffRole, priceCart, useAppStore } from '@/store/useAppStore';
@@ -14,7 +15,7 @@ import { OrderStack } from './OrderStack';
 import { OrderBump } from './OrderBump';
 import { PaymentMethods } from './PaymentMethods';
 import { Button } from '../ui/Button';
-import { EmptyState, Field } from '../ui/Field';
+import { EmptyState, Field, MoneyInput } from '../ui/Field';
 import { GlassModal } from '../ui/GlassModal';
 
 export function CartScreen() {
@@ -38,7 +39,15 @@ export function CartScreen() {
   const bumps = catalog?.bumps ?? [];
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
   const bumpsTotal = bumps.filter((b) => bumpIds.includes(b.id)).reduce((s, b) => s + b.price, 0);
-  const total = subtotal + bumpsTotal;
+  const catalogTotal = subtotal + bumpsTotal;
+  // Xodim kelishilgan umumiy summani qo'lda yozishi mumkin; bo'sh — katalog narxi
+  const [agreed, setAgreed] = useState<number | ''>('');
+  const [deposit, setDeposit] = useState<number | ''>('');
+  const total = staff && agreed ? agreed : catalogTotal;
+  // Nasiyada zaklatni faqat xodim yozadi (mijoz bilan kelishilgan holda)
+  const showDeposit = staff || paymentMethod !== 'debt';
+  const depositSum = showDeposit ? deposit || 0 : 0;
+  const depositOk = depositSum <= total && (paymentMethod !== 'debt' || depositSum < total);
 
   const phoneDigits = phone.replace(/\D/g, '');
   const valid = name.trim().length >= 2 && phoneDigits.length >= 12 && (paymentMethod !== 'debt' || dueDate > todayISO());
@@ -49,12 +58,19 @@ export function CartScreen() {
       toast(t('cart.fillRequired'), 'error');
       return;
     }
+    if (!depositOk) {
+      haptic.error();
+      toast(t('cart.depositTooBig'), 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.post<{ order: Order; payment: PaymentInfo | null }>('/orders', {
-        items: cart.map(({ product_id, quantity, color_id, pattern_ids }) => ({ product_id, quantity, color_id, pattern_ids })),
+        items: cart.map(({ key: _key, ...item }) => item),
         bump_ids: bumpIds,
         payment_method: paymentMethod,
+        total: staff && agreed ? agreed : undefined,
+        deposit: depositSum || undefined,
         debt_due_date: paymentMethod === 'debt' ? dueDate : undefined,
         customer_name: name.trim(),
         customer_phone: phoneDigits,
@@ -63,6 +79,8 @@ export function CartScreen() {
       });
       haptic.success();
       clearCart();
+      setAgreed('');
+      setDeposit('');
       setPlaced(res);
     } catch (e) {
       haptic.error();
@@ -90,7 +108,7 @@ export function CartScreen() {
     <div className="px-5" style={{ paddingTop: 'calc(14px + var(--safe-top))' }}>
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-[30px] font-bold tracking-[-0.035em]">{t('cart.title')}</h1>
-        {lines.length > 0 && <span className="text-[14px] text-steel">{t('cart.itemsCount', { n: lines.reduce((n, l) => n + l.item.quantity, 0) })}</span>}
+        {lines.length > 0 && <span className="text-[14px] text-steel">{t('cart.itemsCount', { n: cartCount(cart) })}</span>}
       </div>
 
       <div className="space-y-6">
@@ -153,6 +171,24 @@ export function CartScreen() {
               </motion.span>
             </AnimatePresence>
           </div>
+          {showDeposit && (
+            <div className="mt-4 space-y-3 border-t border-black/[0.06] pt-4">
+              {staff && (
+                <Field label={t('ord.totalSum')} hint={t('cart.totalHint')}>
+                  <MoneyInput value={agreed} onChange={setAgreed} placeholder={money(catalogTotal, false)} />
+                </Field>
+              )}
+              <Field label={t('ord.deposit')} hint={staff ? t('cart.depositHintStaff') : t('cart.depositHint')}>
+                <MoneyInput value={deposit} onChange={setDeposit} />
+              </Field>
+              <div className="flex items-center justify-between rounded-2xl bg-bronze-100/70 px-4 py-3">
+                <span className="text-[14px] font-semibold text-bronze-700">{t('ord.rest')}</span>
+                <span data-testid="rest" className={depositOk ? 'tabular text-[18px] font-bold text-bronze-700' : 'text-[13px] font-semibold text-danger'}>
+                  {depositOk ? money(total - depositSum) : t('cart.depositTooBig')}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         <Button size="lg" block loading={submitting} onClick={submit} disabled={!lines.length}>
@@ -192,6 +228,13 @@ export function CartScreen() {
               <PaymentPanel info={placed.payment} />
             ) : (
               <div className="tabular mt-3 text-[22px] font-bold">{money(placed.order.total)}</div>
+            )}
+            {placed.order.deposit > 0 && (
+              <div className="mt-3 w-full space-y-1.5 rounded-2xl bg-black/[0.035] p-3.5 text-[14px]">
+                <Row label={t('ord.totalSum')} value={money(placed.order.total)} />
+                <Row label={t(placed.order.paid_amount > 0 ? 'ord.deposit' : 'ord.depositWait')} value={money(placed.order.deposit)} />
+                <Row label={t('ord.rest')} value={money(placed.order.total - placed.order.deposit)} />
+              </div>
             )}
           </div>
         )}

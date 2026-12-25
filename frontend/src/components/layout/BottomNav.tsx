@@ -5,6 +5,7 @@ import { Home, LayoutGrid, ShoppingBag, UserRound, SlidersHorizontal } from 'luc
 import clsx from 'clsx';
 import { haptic } from '@/lib/telegram';
 import { isStaffRole, useAppStore, type Tab } from '@/store/useAppStore';
+import { cartCount } from '@/lib/quantity';
 import { useT } from '@/lib/i18n';
 
 export function BottomNav() {
@@ -12,7 +13,7 @@ export function BottomNav() {
   const tab = useAppStore((s) => s.tab);
   const setTab = useAppStore((s) => s.setTab);
   const user = useAppStore((s) => s.user);
-  const cartCount = useAppStore((s) => s.cart.reduce((n, c) => n + c.quantity, 0));
+  const inCart = useAppStore((s) => cartCount(s.cart));
 
   const items: { id: Tab; label: string; icon: React.ElementType }[] = [
     { id: 'home', label: t('nav.home'), icon: Home },
@@ -50,16 +51,16 @@ export function BottomNav() {
               <span className="relative">
                 <Icon className={clsx('h-[22px] w-[22px] transition-colors', active ? 'text-graphite' : 'text-steel')} strokeWidth={active ? 2.2 : 1.8} />
                 <AnimatePresence>
-                  {id === 'cart' && cartCount > 0 && (
+                  {id === 'cart' && inCart > 0 && (
                     <motion.span
-                      key={cartCount}
+                      key={inCart}
                       initial={{ scale: 0.4, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       exit={{ scale: 0.4, opacity: 0 }}
                       transition={{ type: 'spring', stiffness: 600, damping: 20 }}
                       className="tabular absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-bronze px-1 text-[10px] font-bold text-white ring-2 ring-ivory"
                     >
-                      {cartCount > 99 ? '99+' : cartCount}
+                      {inCart > 99 ? '99+' : inCart}
                     </motion.span>
                   )}
                 </AnimatePresence>

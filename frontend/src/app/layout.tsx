@@ -13,8 +13,9 @@ export const metadata: Metadata = {
     statusBarStyle: 'default',
   },
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    // iOS faqat PNG va shaffofliksiz ikonkani qabul qiladi
+    apple: '/apple-touch-icon.png',
   },
   formatDetection: { telephone: false },
 };
@@ -35,6 +36,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Telegram WebApp SDK — gidratsiyadan oldin yuklanishi kerak */}
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
+        {/* Chrome o'rnatish taklifini ilova kodi yuklanguncha yuborishi mumkin — yo'qotmaymiz (lib/telegram.ts) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installPrompt=e})",
+          }}
+        />
       </head>
       <body>
         <div className="ambient" aria-hidden />

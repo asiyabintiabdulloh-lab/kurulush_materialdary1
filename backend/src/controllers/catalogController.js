@@ -4,6 +4,7 @@ const Product = require('../models/Product');
 const v = require('../utils/validate');
 const { notFound, badRequest } = require('../utils/http');
 const { LANGS } = require('../i18n');
+const { CUT_MODES } = require('../utils/quantity');
 
 const isStaff = (req) => req.user && (req.user.role === 'admin' || req.user.role === 'staff');
 
@@ -32,6 +33,18 @@ function parseI18n(raw, fields, maxLen = 4000) {
   return out;
 }
 
+/** Kesib sotish sozlamasi: uchala maydon doim birga yoziladi (cut_mode yuborilmasa — o'zgarmaydi) */
+function parseCut(body) {
+  if (body.cut_mode === undefined) return {};
+  const cut_mode = v.oneOf(body.cut_mode, 'cut_mode', CUT_MODES, { optional: true });
+  const dim = { min: 0.1, max: 100 };
+  return {
+    cut_mode,
+    piece_length_m: cut_mode ? v.num(body.piece_length_m, 'piece_length_m', dim) : null,
+    piece_width_m: cut_mode === 'sheet' ? v.num(body.piece_width_m, 'piece_width_m', dim) : null,
+  };
+}
+
 function parseProduct(body, { partial = false } = {}) {
   const o = { optional: partial };
   const hasI18nName = body.i18n && Object.values(body.i18n).some((x) => x && x.name);
@@ -48,7 +61,7 @@ function parseProduct(body, { partial = false } = {}) {
     metal_thickness_mm: v.num(body.metal_thickness_mm, 'metal_thickness_mm', { optional: true, min: 0, max: 100 }),
     profile_size: v.str(body.profile_size, 'profile_size', { optional: true, max: 64 }),
     dimensions: v.str(body.dimensions, 'dimensions', { optional: true, max: 96 }),
-    warranty_years: v.num(body.warranty_years, 'warranty_years', { optional: true, min: 0, max: 50, integer: true }),
+    ...parseCut(body),
     customizable: body.customizable === undefined ? undefined : v.bool(body.customizable),
     is_active: body.is_active === undefined ? undefined : v.bool(body.is_active),
     sort_order: v.num(body.sort_order, 'sort_order', { optional: true, integer: true }),
@@ -56,7 +69,7 @@ function parseProduct(body, { partial = false } = {}) {
   };
   // PATCH da yuborilmagan maydonlar o'zgarmaydi; ixtiyoriy matn maydonlarini tozalash uchun "" yuborish mumkin
   for (const k of Object.keys(out)) {
-    if (out[k] === null && body[k] === undefined) out[k] = undefined;
+    if (out[k] === null && body[k] === undefined && !(body.cut_mode !== undefined && k.startsWith('piece_'))) out[k] = undefined;
   }
   return out;
 }

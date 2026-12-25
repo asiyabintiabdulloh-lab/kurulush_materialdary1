@@ -8,6 +8,7 @@ import { haptic, confirmDialog } from '@/lib/telegram';
 import { CATEGORIES, catLabel, money, unitLabel, UNITS } from '@/lib/format';
 import { getLang, LANGS, translate, useT, type Lang } from '@/lib/i18n';
 import type { Bump, Category, OptionItem, Product, Story } from '@/lib/types';
+import { decimal, parseDecimal } from '@/lib/quantity';
 import { useAppStore } from '@/store/useAppStore';
 import { GlassModal } from '../ui/GlassModal';
 import { BottomSheet } from '../ui/BottomSheet';
@@ -229,7 +230,9 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => Pro
     profile_size: product?.profile_size ?? '',
     paint_type: product?.paint_type ?? translate(getLang(), 'adm.paintDefault'),
     dimensions: product?.dimensions ?? '',
-    warranty_years: String(product?.warranty_years ?? 5),
+    cut_mode: (product?.cut_mode ?? 'none') as 'none' | 'length' | 'sheet',
+    piece_length_m: product?.piece_length_m ? decimal(product.piece_length_m) : '',
+    piece_width_m: product?.piece_width_m ? decimal(product.piece_width_m) : '',
     customizable: product?.customizable ?? true,
   });
   const [price, setPrice] = useState<number | ''>(product?.price ?? '');
@@ -239,7 +242,10 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => Pro
   const setText = (k: 'name' | 'description') => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setTexts((s) => ({ ...s, [lang]: { ...s[lang], [k]: e.target.value } }));
 
-  const valid = texts.ru.name.trim().length >= 2 && price !== '';
+  const pieceL = parseDecimal(f.piece_length_m);
+  const pieceW = parseDecimal(f.piece_width_m);
+  const cutValid = f.cut_mode === 'none' || (!!pieceL && (f.cut_mode === 'length' || !!pieceW));
+  const valid = texts.ru.name.trim().length >= 2 && price !== '' && cutValid;
 
   const submit = async () => {
     if (!valid) {
@@ -256,7 +262,9 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => Pro
       image_url: images.cover,
       gallery: images.gallery,
       metal_thickness_mm: f.metal_thickness_mm === '' ? null : Number(f.metal_thickness_mm.replace(',', '.')),
-      warranty_years: Number(f.warranty_years) || 0,
+      cut_mode: f.cut_mode === 'none' ? null : f.cut_mode,
+      piece_length_m: pieceL,
+      piece_width_m: pieceW,
       profile_size: f.profile_size || null,
       dimensions: f.dimensions || null,
     };
@@ -339,9 +347,6 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => Pro
             ))}
           </select>
         </Field>
-        <Field label={t('adm.warranty')}>
-          <input className="field" inputMode="numeric" value={f.warranty_years} onChange={set('warranty_years')} />
-        </Field>
         <Field label={t('adm.thickness')}>
           <input className="field" inputMode="decimal" value={f.metal_thickness_mm} onChange={set('metal_thickness_mm')} />
         </Field>
@@ -351,6 +356,32 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => Pro
         <Field label={t('adm.size')}>
           <input className="field" value={f.dimensions} onChange={set('dimensions')} placeholder="4,0 × 2,2 м" />
         </Field>
+      </div>
+      <div className="space-y-2.5 rounded-2xl bg-white/50 p-3">
+        <div className="text-[14px] font-semibold">{t('adm.cut')}</div>
+        <Segmented<'none' | 'length' | 'sheet'>
+          value={f.cut_mode}
+          onChange={(cut_mode) => setF((s) => ({ ...s, cut_mode }))}
+          size="sm"
+          options={[
+            { value: 'none', label: t('adm.cutNone') },
+            { value: 'length', label: t('adm.cutLength') },
+            { value: 'sheet', label: t('adm.cutSheet') },
+          ]}
+        />
+        {f.cut_mode !== 'none' && (
+          <div className="grid grid-cols-2 items-end gap-2">
+            <Field label={t('adm.pieceLength')}>
+              <input className="field" inputMode="decimal" value={f.piece_length_m} onChange={set('piece_length_m')} placeholder={f.cut_mode === 'sheet' ? '2,5' : '6'} />
+            </Field>
+            {f.cut_mode === 'sheet' && (
+              <Field label={t('adm.pieceWidth')}>
+                <input className="field" inputMode="decimal" value={f.piece_width_m} onChange={set('piece_width_m')} placeholder="1,25" />
+              </Field>
+            )}
+          </div>
+        )}
+        <p className="text-[11.5px] leading-snug text-steel">{t('adm.cutHint')}</p>
       </div>
       <Field label={t('adm.paint')}>
         <input className="field" value={f.paint_type} onChange={set('paint_type')} />

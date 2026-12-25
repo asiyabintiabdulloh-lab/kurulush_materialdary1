@@ -2,7 +2,8 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { CartItem, Catalog, Category, PaymentMethod, Product, Shop, User } from '@/lib/types';
+import { cutFits, cutPrice, lineTotal } from '@/lib/quantity';
+import type { CartItem, Catalog, Category, PaymentMethod, PaymentRequisites, Product, Shop, User } from '@/lib/types';
 import type { Lang } from '@/lib/i18n';
 
 export type Tab = 'home' | 'catalog' | 'cart' | 'profile';
@@ -23,6 +24,8 @@ interface AppState {
   booting: boolean;
   bootError: string | null;
   onboardedLocal: boolean;
+  /** Telegramdan tashqarida va sessiya yo'q — bot orqali kirish kerak */
+  needLogin: boolean;
 
   // --- katalog ---
   catalog: Catalog | null;
@@ -41,6 +44,8 @@ interface AppState {
   setSession: (user: User, shop: Shop) => void;
   setLang: (lang: Lang) => void;
   setUser: (user: User) => void;
+  setPayments: (payments: PaymentRequisites) => void;
+  signOut: () => void;
   setBootError: (msg: string | null) => void;
   setBooting: (v: boolean) => void;
   completeOnboarding: () => void;
@@ -63,7 +68,7 @@ interface AppState {
 }
 
 const cartKey = (i: Omit<CartItem, 'key'>) =>
-  `${i.product_id}:${i.color_id ?? 0}:${[...i.pattern_ids].sort((a, b) => a - b).join('-')}`;
+  `${i.product_id}:${i.color_id ?? 0}:${[...i.pattern_ids].sort((a, b) => a - b).join('-')}:${i.cut_length_m ?? 0}x${i.cut_width_m ?? 0}`;
 
 let toastSeq = 1;
 
@@ -77,6 +82,7 @@ export const useAppStore = create<AppState>()(
       booting: true,
       bootError: null,
       onboardedLocal: false,
+      needLogin: false,
 
       catalog: null,
       category: 'all',
@@ -89,20 +95,27 @@ export const useAppStore = create<AppState>()(
       tab: 'home',
       toasts: [],
 
-      setSession: (user, shop) => set({ user, shop, bootError: null }),
+      setSession: (user, shop) => set({ user, shop, bootError: null, needLogin: false }),
       setLang: (lang) => set({ lang, langChosen: true }),
       setUser: (user) => set({ user }),
+      setPayments: (payments) => set((s) => ({ shop: { ...s.shop, payments } })),
+      signOut: () => set({ user: null, tab: 'home', needLogin: true }),
       setBootError: (bootError) => set({ bootError }),
       setBooting: (booting) => set({ booting }),
       completeOnboarding: () => set({ onboardedLocal: true }),
 
       setCatalog: (catalog) => {
         // Katalogdan olib tashlangan mahsulotlarni savatchadan ham tozalaymiz
-        const ids = new Set(catalog.products.filter((p) => p.is_active).map((p) => p.id));
+        // (yoki admin kesim o'lchamini o'zgartirgan va endi sig'maydigan bo'laklarni)
+        const byId = new Map(catalog.products.filter((p) => p.is_active).map((p) => [p.id, p]));
+        const ok = (c: CartItem) => {
+          const p = byId.get(c.product_id);
+          return !!p && (!c.cut_length_m || cutFits(p, c.cut_length_m, c.cut_width_m ?? null));
+        };
         const bumpIds = new Set(catalog.bumps.map((b) => b.id));
         set((s) => ({
           catalog,
-          cart: s.cart.filter((c) => ids.has(c.product_id)),
+          cart: s.cart.filter(ok),
           bumpIds: s.bumpIds.filter((b) => bumpIds.has(b)),
         }));
       },
@@ -181,7 +194,8 @@ export function priceCart(cart: CartItem[], catalog: Catalog | null): PricedLine
     if (!product) return [];
     const color = item.color_id ? colors.get(item.color_id) : undefined;
     const pats = item.pattern_ids.map((id) => patterns.get(id)).filter(Boolean) as NonNullable<ReturnType<typeof patterns.get>>[];
-    const unitPrice = unitPriceFor(product, color?.price_delta ?? 0, pats.map((p) => p.price_delta));
+    const base = item.cut_length_m ? cutPrice(product, item.cut_length_m, item.cut_width_m ?? null) : product.price;
+    const unitPrice = unitPriceFor(product, color?.price_delta ?? 0, pats.map((p) => p.price_delta), base);
     return [
       {
         item,
@@ -190,15 +204,15 @@ export function priceCart(cart: CartItem[], catalog: Catalog | null): PricedLine
         colorHex: color?.hex ?? null,
         patternNames: pats.map((p) => p.name),
         unitPrice,
-        lineTotal: unitPrice * item.quantity,
+        lineTotal: lineTotal(unitPrice, item.quantity),
       },
     ];
   });
 }
 
-export function unitPriceFor(product: Product, colorDelta: number, patternDeltas: number[]) {
-  if (!product.customizable) return product.price;
-  return product.price + colorDelta + patternDeltas.reduce((s, d) => s + d, 0);
+export function unitPriceFor(product: Product, colorDelta: number, patternDeltas: number[], base = product.price) {
+  if (!product.customizable) return base;
+  return base + colorDelta + patternDeltas.reduce((s, d) => s + d, 0);
 }
 
 export const isStaffRole = (u: User | null) => !!u && (u.role === 'staff' || u.role === 'admin');

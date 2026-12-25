@@ -33,8 +33,8 @@ export function QuickServiceForm() {
   const requisites = useAppStore((s) => s.shop.payments);
   // Tez tanlanadigan tayyor tavsiflar (yozishni tejaydi) — joriy tilda
   const presets = (st: ServiceType) => t(`qs.p.${st}` as TKey).split(',').filter(Boolean);
-  // Naqd + do'konda sozlangan o'tkazma usullari
-  const payOptions: ServicePay[] = ['cash', ...(['mbank', 'odengi', 'card'] as const).filter((m) => requisites[m])];
+  // Naqd, karta + do'konda sozlangan o'tkazma usullari
+  const payOptions: ServicePay[] = ['cash', 'card', ...(['mbank', 'odengi'] as const).filter((m) => requisites[m])];
   const [type, setType] = useState<ServiceType>('welding');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState<number | ''>('');

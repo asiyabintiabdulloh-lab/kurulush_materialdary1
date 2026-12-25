@@ -11,8 +11,8 @@ import type { PaymentMethod } from '@/lib/types';
 import { useAppStore } from '@/store/useAppStore';
 
 /**
- * Qirg'iziston to'lov usullari. O'tkazma usullari (MBank, О!Деньги, karta) faqat do'kon
- * rekviziti sozlangan bo'lsa ko'rinadi (backend .env: PAY_MBANK_PHONE, PAY_ODENGI_PHONE, PAY_CARD_NUMBER).
+ * Qirg'iziston to'lov usullari. Naqd, karta va nasiya doim bor; MBank va О!Деньги admin
+ * raqamini kiritgan bo'lsa ko'rinadi (Boshqaruv → To'lov).
  */
 const METHODS: { id: PaymentMethod; text: TKey; icon: React.ElementType }[] = [
   { id: 'cash', text: 'pm.cash.text', icon: Banknote },
@@ -24,7 +24,7 @@ const METHODS: { id: PaymentMethod; text: TKey; icon: React.ElementType }[] = [
 
 export function useAvailableMethods() {
   const req = useAppStore((s) => s.shop.payments);
-  return METHODS.filter((m) => m.id === 'cash' || m.id === 'debt' || req[m.id as 'mbank' | 'odengi' | 'card']);
+  return METHODS.filter((m) => (m.id !== 'mbank' && m.id !== 'odengi') || req[m.id]);
 }
 
 export function PaymentMethods() {

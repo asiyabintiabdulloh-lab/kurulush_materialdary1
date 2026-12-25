@@ -2,11 +2,13 @@
 
 const config = require('../config/default');
 const start = require('../controllers/startController');
+const auth = require('../controllers/authController');
 const { t, LANGS } = require('../i18n');
 
 /** Bot buyruqlari va tugmalarini ro'yxatdan o'tkazish */
 function registerBotRoutes(bot) {
-  bot.start(start.onStart);
+  bot.start(async (ctx) => (await auth.onLoginStart(ctx, ctx.payload)) || start.onStart(ctx));
+  bot.action(/^login:([yn]):([A-Za-z0-9_-]{22})$/, auth.onLoginAnswer);
   bot.help(start.onHelp);
   bot.command('app', start.onApp);
   bot.command('id', start.onId);

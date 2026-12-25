@@ -14,6 +14,7 @@ const db = require('../database/connection');
 const config = require('../config/default');
 const { t, unitLabel, normalizeLang, LANGS, DEFAULT_LANG } = require('../i18n');
 const { formatMoney } = require('../utils/time');
+const { cutLabel, fmt } = require('../utils/quantity');
 
 const TOKEN_TTL_SEC = 14 * 86400; // havola 14 kun amal qiladi
 
@@ -66,6 +67,7 @@ const S = {
   note: { ru: 'Комментарий клиента', ky: 'Кардардын эскертмеси', uz: 'Мижоз изоҳи' },
   items: { ru: 'Позиции заказа', ky: 'Буйрутманын курамы', uz: 'Буюртма таркиби' },
   dimensions: { ru: 'Размер', ky: 'Өлчөмү', uz: 'Ўлчами' },
+  cut: { ru: 'Отрезать', ky: 'Кесүү', uz: 'Кесиш ўлчами' },
   profile: { ru: 'Профиль', ky: 'Профиль', uz: 'Профиль' },
   thickness: { ru: 'Толщина металла', ky: 'Металлдын калыңдыгы', uz: 'Металл қалинлиги' },
   paint: { ru: 'Покраска', ky: 'Боёк', uz: 'Бўёқ' },
@@ -78,7 +80,12 @@ const S = {
   no_photo: { ru: 'Нет фото', ky: 'Сүрөт жок', uz: 'Расм йўқ' },
   extras: { ru: 'Дополнительно', ky: 'Кошумча', uz: 'Қўшимча' },
   subtotal: { ru: 'Товары', ky: 'Товарлар', uz: 'Маҳсулотлар' },
-  total: { ru: 'Итого к оплате', ky: 'Жалпы төлөмгө', uz: 'Жами тўлов' },
+  by_price: { ru: 'По прайсу', ky: 'Прайс боюнча', uz: 'Прайс бўйича' },
+  total: { ru: 'Общая сумма', ky: 'Жалпы сумма', uz: 'Умумий сумма' },
+  paid_sum: { ru: 'Задаток (оплачено)', ky: 'Закалат (төлөндү)', uz: 'Заклат (берилди)' },
+  paid_all: { ru: 'Оплачено', ky: 'Төлөндү', uz: 'Тўланди' },
+  deposit_wait: { ru: 'Задаток ожидается', ky: 'Закалат күтүлүүдө', uz: 'Заклат кутилмоқда' },
+  rest: { ru: 'Остаток', ky: 'Калдык', uz: 'Қолдиқ (остаток)' },
   payment: { ru: 'Оплата', ky: 'Төлөм', uz: 'Тўлов' },
   pay_unpaid: { ru: 'не оплачено', ky: 'төлөнгөн жок', uz: 'тўланмаган' },
   pay_pending: { ru: 'ожидает подтверждения', ky: 'тастыктоону күтүүдө', uz: 'тасдиқ кутилмоқда' },
@@ -168,9 +175,18 @@ async function loadOrderForPrint(orderId, lang) {
 
   const { rows: bumps } = await db.query('SELECT name, price FROM order_bump_items WHERE order_id = $1 ORDER BY id', [orderId]);
 
+  const { rows: payments } = await db.query(
+    `SELECT amount, method::text, created_at FROM order_payments WHERE order_id = $1
+     UNION ALL
+     SELECT p.amount, NULL, p.created_at FROM debt_payments p JOIN debts d ON d.id = p.debt_id WHERE d.order_id = $1
+     ORDER BY created_at`,
+    [orderId]
+  );
+
   return {
     ...order,
     bumps,
+    payments,
     items: items.map((i) => ({
       ...i,
       paint_type: pick(i.p_i18n, lang, 'paint_type', i.paint_type),
@@ -193,7 +209,10 @@ function renderItem(i, idx, lang) {
   const hex = safeHex(i.color_hex);
   const colorImg = safeImg(i.color_image);
 
+  const cut = cutLabel(i);
+
   const specs = [
+    ['cut', cut ? esc(cut) : null, true],
     ['dimensions', i.dimensions ? esc(i.dimensions) : ns, true],
     ['profile', i.profile_size ? esc(i.profile_size) : null],
     ['thickness', i.metal_thickness_mm ? `${esc(Number(i.metal_thickness_mm))} мм` : null],
@@ -227,7 +246,7 @@ function renderItem(i, idx, lang) {
       <div class="item-head">
         <span class="num">${idx + 1}</span>
         <h3>${esc(i.product_name)}</h3>
-        <span class="qty">× ${esc(i.quantity)} ${esc(unit)}</span>
+        <span class="qty">× ${esc(fmt(i.quantity))} ${esc(unit)}</span>
       </div>
       <table class="specs">
         ${specs.map(([k, v, strong]) => `<tr${strong ? ' class="strong"' : ''}><th>${esc(tr(lang, k))}</th><td>${v}</td></tr>`).join('')}
@@ -248,6 +267,8 @@ function renderSheet(order, lang, { nonce, langLinks }) {
     order.payment_status === 'debt'
       ? tr(lang, 'pay_debt', { date: fmtDate(order.debt_due_date) })
       : tr(lang, `pay_${order.payment_status}`);
+  const rest = Math.round((order.total - order.paid_amount) * 100) / 100;
+  const catalogSum = Math.round((order.subtotal + order.bumps_total) * 100) / 100;
   const shopPhone = config.shop.phone ? `+${String(config.shop.phone).replace(/^\+/, '')}` : '';
 
   return `<!DOCTYPE html>
@@ -318,6 +339,9 @@ function renderSheet(order, lang, { nonce, langLinks }) {
   .totals { margin-left: auto; width: 85mm; margin-top: 3mm; border-top: 2px solid #1d1d1f; padding-top: 2mm; break-inside: avoid; }
   .totals div { display: flex; justify-content: space-between; padding: .8mm 0; }
   .totals .grand { font-size: 14pt; font-weight: 700; border-top: 1px solid #ccc; margin-top: 1mm; padding-top: 2mm; }
+  .totals .paid { font-size: 11.5pt; font-weight: 600; }
+  .totals .sub { padding-left: 4mm; }
+  .totals .rest { font-size: 14pt; font-weight: 700; border: 1.5px solid #1d1d1f; border-radius: 2mm; margin: 1.5mm 0; padding: 1.5mm 2.5mm; }
   .totals .pay { font-size: 9.5pt; color: #444; }
 
   .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 14mm; margin-top: 14mm; break-inside: avoid; }
@@ -371,7 +395,21 @@ function renderSheet(order, lang, { nonce, langLinks }) {
           order.bumps.map((b) => `<div><span>+ ${esc(b.name)}</span><span>${esc(formatMoney(b.price))}</span></div>`).join('')
         : ''
     }
+    ${catalogSum !== order.total ? `<div class="pay"><span>${esc(tr(lang, 'by_price'))}</span><span class="mono">${esc(formatMoney(catalogSum))}</span></div>` : ''}
     <div class="grand"><span>${esc(tr(lang, 'total'))}</span><span class="mono">${esc(formatMoney(order.total))}</span></div>
+    <div class="paid"><span>${esc(tr(lang, rest <= 0 && order.total > 0 ? 'paid_all' : 'paid_sum'))}</span><span class="mono">${esc(formatMoney(order.paid_amount))}</span></div>
+    ${order.payments
+      .map(
+        (p) =>
+          `<div class="pay sub"><span>${esc(fmtDateTime(p.created_at))}${p.method ? ` · ${esc(t(lang, `pay_${p.method}`))}` : ''}</span><span class="mono">${esc(formatMoney(p.amount))}</span></div>`
+      )
+      .join('')}
+    ${
+      order.paid_amount === 0 && order.deposit > 0
+        ? `<div class="pay sub"><span>${esc(tr(lang, 'deposit_wait'))}</span><span class="mono">${esc(formatMoney(order.deposit))}</span></div>`
+        : ''
+    }
+    <div class="rest"><span>${esc(tr(lang, 'rest'))}</span><span class="mono">${esc(formatMoney(rest))}</span></div>
     <div class="pay"><span>${esc(tr(lang, 'payment'))}: ${esc(t(lang, `pay_${order.payment_method}`))}</span><span>${esc(payStatus)}</span></div>
   </div>
 

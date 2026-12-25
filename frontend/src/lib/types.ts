@@ -36,7 +36,10 @@ export interface Product {
   profile_size: string | null;
   paint_type: string | null;
   dimensions: string | null;
-  warranty_years: number;
+  /** Kesib sotish: uzunlik bo'yicha (profil) yoki list; null — faqat butun */
+  cut_mode: 'length' | 'sheet' | null;
+  piece_length_m: number | null;
+  piece_width_m: number | null;
   customizable: boolean;
   is_active: boolean;
   sort_order: number;
@@ -88,12 +91,25 @@ export interface CartItem {
   quantity: number;
   color_id: number | null;
   pattern_ids: number[];
+  /** Bitta bo'lakning kesim o'lchami (metr); bo'lmasa — butun */
+  cut_length_m?: number | null;
+  cut_width_m?: number | null;
 }
 
 /** Qirg'iziston: naqd, bank kartasi (Элкарт/Visa/Mastercard), MBank, О!Деньги, nasiya */
 export type PaymentMethod = 'cash' | 'card' | 'mbank' | 'odengi' | 'debt';
 
-/** Do'kon rekvizitlari (backend .env dan) — faqat sozlanganlari keladi */
+/** Admin kiritadigan to'lov rekvizitlari (Boshqaruv → To'lov) */
+export interface PaymentSettings {
+  mbank_phone: string;
+  mbank_holder: string;
+  odengi_phone: string;
+  card_number: string;
+  card_holder: string;
+  card_bank: string;
+}
+
+/** Do'kon rekvizitlari — faqat sozlanganlari keladi */
 export interface PaymentRequisites {
   mbank?: { phone: string; holder: string | null };
   odengi?: { phone: string; holder: string | null };
@@ -106,6 +122,8 @@ export interface PaymentInfo {
   amount: number;
   currency: string;
   reference: string;
+  /** amount — zaklat (umumiy summaning bir qismi) */
+  is_deposit?: boolean;
   phone?: string;
   number?: string;
   holder?: string | null;
@@ -127,6 +145,9 @@ export interface OrderItemRow {
   color_name: string | null;
   pattern_names: string[];
   line_total: number;
+  unit?: string | null;
+  cut_length_m?: number | null;
+  cut_width_m?: number | null;
 }
 
 export interface Order {
@@ -142,6 +163,10 @@ export interface Order {
   subtotal: number;
   bumps_total: number;
   total: number;
+  /** Kelishilgan (mijoz yozgan) zaklat */
+  deposit: number;
+  /** Haqiqatda olingan pul. Ostatok = total − paid_amount */
+  paid_amount: number;
   debt_due_date: string | null;
   lang?: string | null;
   created_at: string;

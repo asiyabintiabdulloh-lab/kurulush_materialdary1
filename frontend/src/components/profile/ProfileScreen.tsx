@@ -2,13 +2,14 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, ClipboardList, Package, HandCoins, Tags, Users, ShoppingBag, Phone, MonitorSmartphone } from 'lucide-react';
+import { BarChart3, ClipboardList, Package, HandCoins, Tags, Users, ShoppingBag, Phone, Wallet, LogOut } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
-import { addToHomeScreen, haptic, openExternal } from '@/lib/telegram';
-import { dateTime, money, payLabel, roleLabel, STATUS_FLOW, statusLabel, userName } from '@/lib/format';
+import { haptic, openExternal } from '@/lib/telegram';
+import { dateTime, itemQty, itemTitle, money, payLabel, roleLabel, STATUS_FLOW, statusLabel, userName } from '@/lib/format';
 import type { Order, PaymentInfo } from '@/lib/types';
 import { useT, type TKey } from '@/lib/i18n';
+import { sessionToken, setSessionToken } from '@/lib/session';
 import { LangList } from '../ui/LangSwitch';
 import { PaymentPanel } from '../cart/PaymentPanel';
 import { isAdminRole, isStaffRole, useAppStore } from '@/store/useAppStore';
@@ -17,11 +18,14 @@ import { InventoryManager } from '../erp/InventoryManager';
 import { DebtsManager } from '../erp/DebtsManager';
 import { AdminPriceEditor } from '../erp/AdminPriceEditor';
 import { OrdersBoard, STATUS_TONE } from '../erp/OrdersBoard';
+import { PaymentSettings } from '../erp/PaymentSettings';
+import { MoneySummary } from '../erp/OrderMoney';
+import { InstallButton } from '../ui/InstallApp';
 import { StaffManager } from '../erp/StaffManager';
 import { Button } from '../ui/Button';
 import { EmptyState, Skeleton } from '../ui/Field';
 
-type Section = 'finance' | 'orders' | 'inventory' | 'debts' | 'prices' | 'staff' | 'my';
+type Section = 'finance' | 'orders' | 'inventory' | 'debts' | 'prices' | 'payments' | 'staff' | 'my';
 
 const SECTIONS: { id: Section; label: TKey; icon: React.ElementType; admin?: boolean }[] = [
   { id: 'finance', label: 'sec.finance', icon: BarChart3, admin: true },
@@ -29,6 +33,7 @@ const SECTIONS: { id: Section; label: TKey; icon: React.ElementType; admin?: boo
   { id: 'debts', label: 'sec.debts', icon: HandCoins },
   { id: 'inventory', label: 'sec.inventory', icon: Package },
   { id: 'prices', label: 'sec.prices', icon: Tags, admin: true },
+  { id: 'payments', label: 'sec.payments', icon: Wallet, admin: true },
   { id: 'staff', label: 'sec.staff', icon: Users, admin: true },
 ];
 
@@ -74,6 +79,7 @@ export function ProfileScreen() {
               {section === 'inventory' && <InventoryManager />}
               {section === 'debts' && <DebtsManager />}
               {section === 'prices' && <AdminPriceEditor />}
+              {section === 'payments' && <PaymentSettings />}
               {section === 'staff' && <StaffManager />}
             </motion.div>
           </AnimatePresence>
@@ -88,7 +94,32 @@ export function ProfileScreen() {
         <h2 className="section-title mb-2.5 px-1">{t('prof.language')}</h2>
         <LangList />
       </div>
+
+      <div className="mt-5 space-y-2">
+        <InstallButton />
+        <SignOutButton />
+      </div>
     </div>
+  );
+}
+
+/** Faqat telefon ekranidagi ilovada (bot orqali kirilgan sessiya) */
+function SignOutButton() {
+  const t = useT();
+  const signOut = useAppStore((s) => s.signOut);
+  if (!sessionToken()) return null;
+  return (
+    <Button
+      block
+      variant="ghost"
+      onClick={async () => {
+        await api.post('/auth/logout').catch(() => {});
+        setSessionToken(null);
+        signOut();
+      }}
+    >
+      <LogOut className="h-4 w-4" /> {t('prof.signOut')}
+    </Button>
   );
 }
 
@@ -115,17 +146,10 @@ function ProfileCard() {
           {user.username ? ` · @${user.username}` : ''}
         </div>
       </div>
-      {!staff && (
-        <div className="flex gap-1.5">
-          {shop.phone && (
+      {!staff && shop.phone && (
             <button aria-label={t('prof.call')} onClick={() => openExternal(`tel:${shop.phone.replace(/\s/g, '')}`)} className="glass flex h-10 w-10 items-center justify-center rounded-full">
               <Phone className="h-4 w-4" />
             </button>
-          )}
-          <button aria-label={t('prof.addHome')} onClick={() => addToHomeScreen()} className="glass flex h-10 w-10 items-center justify-center rounded-full">
-            <MonitorSmartphone className="h-4 w-4" />
-          </button>
-        </div>
       )}
     </div>
   );
@@ -143,7 +167,8 @@ function MyOrders() {
     if (o.payment_method !== 'mbank' && o.payment_method !== 'odengi' && o.payment_method !== 'card') return null;
     const req = requisites[o.payment_method];
     if (!req) return null;
-    return { method: o.payment_method, amount: o.total, currency: 'KGS', reference: `#${o.id}`, ...req };
+    const isDeposit = o.paid_amount === 0 && o.deposit > 0 && o.deposit < o.total;
+    return { method: o.payment_method, amount: isDeposit ? o.deposit : o.total - o.paid_amount, is_deposit: isDeposit, currency: 'KGS', reference: `#${o.id}`, ...req };
   };
   const [orders, setOrders] = useState<Order[] | null>(null);
 
@@ -194,16 +219,16 @@ function MyOrders() {
                   {o.items.map((i, k) => (
                     <div key={k} className="flex justify-between gap-2 text-[13.5px]">
                       <span className="min-w-0 truncate text-graphite/75">
-                        {i.product_name} ×{i.quantity}
+                        {itemTitle(i)} {itemQty(i)}
                         {i.color_name ? ` · ${i.color_name}` : ''}
                       </span>
                       <span className="tabular shrink-0">{money(i.line_total, false)}</span>
                     </div>
                   ))}
                 </div>
-                <div className="mt-3 flex items-center justify-between border-t border-black/[0.05] pt-3">
-                  <span className="text-[13px] text-steel">{payLabel(o.payment_method)}</span>
-                  <span className="tabular text-[17px] font-bold">{money(o.total)}</span>
+                <div className="mt-3 border-t border-black/[0.05] pt-3">
+                  <div className="mb-1.5 text-[13px] text-steel">{payLabel(o.payment_method)}</div>
+                  <MoneySummary order={o} />
                 </div>
                 {payInfo(o) && (
                   <details className="mt-2 text-[13px]">

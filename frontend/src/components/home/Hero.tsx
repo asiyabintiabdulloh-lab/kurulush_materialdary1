@@ -1,14 +1,14 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowRight, ShieldCheck, Ruler, Truck, Paintbrush } from 'lucide-react';
+import clsx from 'clsx';
+import { ArrowRight, Ruler, Truck, Paintbrush } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { ProductArt } from '../catalog/ProductArt';
 import { haptic } from '@/lib/telegram';
 import { useT, type TKey } from '@/lib/i18n';
 
 const ADVANTAGES: { icon: React.ElementType; title: TKey; text: TKey }[] = [
-  { icon: ShieldCheck, title: 'adv.warranty.title', text: 'adv.warranty.text' },
   { icon: Ruler, title: 'adv.measure.title', text: 'adv.measure.text' },
   { icon: Paintbrush, title: 'adv.color.title', text: 'adv.color.text' },
   { icon: Truck, title: 'adv.install.title', text: 'adv.install.text' },
@@ -56,7 +56,7 @@ export function Hero() {
         {ADVANTAGES.map(({ icon: Icon, title, text }, i) => (
           <motion.div
             key={title}
-            className="glass rounded-3xl p-3.5"
+            className={clsx('glass rounded-3xl p-3.5', i === ADVANTAGES.length - 1 && i % 2 === 0 && 'col-span-2')}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 * i + 0.1, type: 'spring', stiffness: 300, damping: 26 }}

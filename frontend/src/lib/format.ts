@@ -1,4 +1,6 @@
 import type { Category, OrderStatus, PaymentMethod, Role, ServiceType } from './types';
+import { cutLabel, decimal, isMeasureUnit } from './quantity';
+import type { OrderItemRow } from './types';
 import { getLang, intlLocale, translate, type TKey } from './i18n';
 
 /**
@@ -69,6 +71,11 @@ export const txLabel = (c: string) => tr(`tx.${c}` as TKey);
 export const UNITS = ['pcs', 'set', 'm', 'm2', 'kg', 't', 'l', 'box', 'can', 'bucket', 'pack'] as const;
 export const unitLabel = (code: string | null | undefined) =>
   code && (UNITS as readonly string[]).includes(code) ? tr(`unit.${code}` as TKey) : code || '';
+
+/** Buyurtma qatori miqdori: "×3" yoki "×2,5 м" */
+export const itemQty = (i: OrderItemRow) => `×${decimal(i.quantity)}${isMeasureUnit(i.unit) ? ` ${unitLabel(i.unit)}` : ''}`;
+/** "Профиль 40×20 · 2,4 м ×3" */
+export const itemTitle = (i: OrderItemRow) => [i.product_name, cutLabel(i)].filter(Boolean).join(' · ');
 
 export const STATUS_FLOW: OrderStatus[] = ['new', 'confirmed', 'measuring', 'in_production', 'installing', 'completed'];
 export const SERVICE_TYPES: ServiceType[] = ['welding', 'cutting', 'repair', 'fabrication', 'shop_sale', 'other'];

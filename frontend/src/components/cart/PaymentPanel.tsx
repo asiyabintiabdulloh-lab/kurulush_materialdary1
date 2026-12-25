@@ -19,7 +19,7 @@ export function PaymentPanel({ info }: { info: PaymentInfo }) {
     <div className="mt-4 w-full space-y-2 rounded-3xl bg-black/[0.035] p-3.5 text-left">
       <div className="text-[13px] font-semibold text-graphite">{payLabel(info.method)}</div>
       <p className="text-[12.5px] leading-snug text-graphite/65">{t(`pay.howTo.${info.method}` as TKey)}</p>
-      <CopyRow label={t('pay.amount')} value={money(info.amount, false)} copyValue={String(Math.round(info.amount))} suffix={t('money.unit')} />
+      <CopyRow label={t(info.is_deposit ? 'ord.deposit' : 'pay.amount')} value={money(info.amount, false)} copyValue={String(Math.round(info.amount))} suffix={t('money.unit')} />
       {target && <CopyRow label={info.method === 'card' ? t('pay.cardNumber') : t('pay.phone')} value={target} copyValue={target.replace(/\s/g, '')} />}
       {info.holder && <Row label={t('pay.holder')} value={[info.holder, info.bank].filter(Boolean).join(' · ')} />}
       <CopyRow label={t('pay.comment')} value={info.reference} copyValue={info.reference} />

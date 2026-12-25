@@ -13,6 +13,8 @@ const debts = require('../controllers/debtController');
 const users = require('../controllers/userController');
 const media = require('../controllers/mediaController');
 const print = require('../controllers/printController');
+const settings = require('../controllers/settingsController');
+const auth = require('../controllers/authController');
 const Media = require('../models/Media');
 
 const router = express.Router();
@@ -25,8 +27,13 @@ router.get('/media/:id', h(media.serve));
 // A4 buyurtma varag'i — tashqi brauzerda ochiladi, kirish imzolangan vaqtinchalik havola orqali (?t=)
 router.get('/print/orders/:id', h(print.orderSheet));
 
-// Quyidagi barcha yo'llar Telegram initData orqali avtorizatsiya talab qiladi
+// Telefon ekranidagi ilova (PWA): bot orqali kirish
+router.post('/auth/request', h(auth.requestLogin));
+router.post('/auth/claim', h(auth.claimLogin));
+
+// Quyidagi barcha yo'llar Telegram initData yoki PWA sessiyasi orqali avtorizatsiya talab qiladi
 router.use(h(authenticate));
+router.post('/auth/logout', h(auth.logout));
 
 // ---------------- Profil ----------------
 router.get('/me', h(start.me));
@@ -66,6 +73,8 @@ router.get('/orders/my', h(orders.myOrders));
 router.get('/orders', requireStaff, h(orders.listOrders));
 router.get('/orders/:id', h(orders.getOrder));
 router.patch('/orders/:id/status', requireStaff, h(orders.updateStatus));
+router.patch('/orders/:id/total', requireStaff, h(orders.setTotal));
+router.post('/orders/:id/payments', requireStaff, h(orders.addPayment));
 router.post('/orders/:id/paid', requireStaff, h(orders.markPaid));
 router.post('/orders/:id/print-link', requireStaff, h(print.createLink));
 
@@ -99,6 +108,10 @@ router.patch('/debts/:id', requireAdmin, h(debts.update));
 router.post('/debts/:id/payments', requireStaff, h(debts.addPayment));
 router.post('/debts/:id/cancel', requireAdmin, h(debts.cancel));
 router.post('/debts/:id/remind', requireStaff, h(debts.remindNow));
+
+// ---------------- Sozlamalar (admin): MBank raqami va boshqa rekvizitlar ----------------
+router.get('/settings/payments', requireAdmin, h(settings.getPayments));
+router.patch('/settings/payments', requireAdmin, h(settings.updatePayments));
 
 // ---------------- Xodimlar (admin) ----------------
 router.get('/users', requireAdmin, h(users.list));
