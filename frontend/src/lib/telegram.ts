@@ -1,6 +1,6 @@
 /**
  * Telegram WebApp SDK uchun yupqa o'ram.
- * SDK layout.tsx da <Script src="https://telegram.org/js/telegram-web-app.js"> orqali yuklanadi.
+ * SDK ni lib/telegramSdk.ts yuklaydi (faqat Telegram ichida).
  */
 
 type HapticImpact = 'light' | 'medium' | 'heavy' | 'rigid' | 'soft';
@@ -47,7 +47,7 @@ declare global {
 export function tg(): TgWebApp | null {
   if (typeof window === 'undefined') return null;
   const app = window.Telegram?.WebApp;
-  // SDK Telegramdan tashqarida ham yuklanadi, lekin initData bo'sh bo'ladi
+  // Oddiy havola tugmasidan ochilganda initData bo'sh bo'lishi mumkin
   return app && app.initData ? app : null;
 }
 

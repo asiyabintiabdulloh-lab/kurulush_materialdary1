@@ -39,13 +39,19 @@ function checkSession(status: number) {
   }
 }
 
+// GET javob bermasa kutib qotmaymiz. Yozuvchi so'rovlar uzilmaydi: takror bosilsa ikki marta yozilib qolardi
+const GET_TIMEOUT_MS = 20_000;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'X-Lang': getLang(), ...authHeader() };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
+  const abort = method === 'GET' ? new AbortController() : null;
+  const timer = abort && setTimeout(() => abort.abort(), GET_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
+      signal: abort?.signal,
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -53,6 +59,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     });
   } catch {
     throw new ApiError(0, translate(getLang(), 'err.network'));
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   const json = await res.json().catch(() => ({}));
