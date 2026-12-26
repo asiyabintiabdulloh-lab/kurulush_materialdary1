@@ -15,6 +15,9 @@ const media = require('../controllers/mediaController');
 const print = require('../controllers/printController');
 const settings = require('../controllers/settingsController');
 const auth = require('../controllers/authController');
+const gate = require('../controllers/gateController');
+const approval = require('../controllers/approvalController');
+const { rateLimit } = require('../middlewares/rateLimit.middleware');
 const Media = require('../models/Media');
 
 const router = express.Router();
@@ -26,6 +29,17 @@ router.get('/media/:id', h(media.serve));
 
 // A4 buyurtma varag'i — tashqi brauzerda ochiladi, kirish imzolangan vaqtinchalik havola orqali (?t=)
 router.get('/print/orders/:id', h(print.orderSheet));
+
+// Darvoza zakazining A4 PDF nusxalari (xuddi shunday imzolangan havola)
+router.get('/print/gate/:id/:kind', h(gate.printPdf));
+
+// Mijozning masofadan tasdiqlashi — loginsiz, faqat havoladagi token bilan
+router.use('/approve', approval.privateHeaders, rateLimit({ max: 60 }));
+router.get('/approve/:token', h(approval.show));
+router.post('/approve/:token/viewed', h(approval.viewed));
+router.post('/approve/:token/confirm', h(approval.confirm));
+router.get('/approve/:token/drawing', h(approval.drawing));
+router.get('/approve/:token/pdf', h(approval.pdf));
 
 // Telefon ekranidagi ilova (PWA): bot orqali kirish
 router.post('/auth/request', h(auth.requestLogin));
@@ -77,6 +91,24 @@ router.patch('/orders/:id/total', requireStaff, h(orders.setTotal));
 router.post('/orders/:id/payments', requireStaff, h(orders.addPayment));
 router.post('/orders/:id/paid', requireStaff, h(orders.markPaid));
 router.post('/orders/:id/print-link', requireStaff, h(print.createLink));
+
+// ---------------- Darvoza zakazlari (usta faqat o'zinikini, admin hammasini ko'radi) ----------------
+const rawFile = express.raw({ type: () => true, limit: Media.MAX_BYTES });
+router.get('/gate-orders', requireStaff, h(gate.list));
+router.get('/gate-orders/meta', requireStaff, h(gate.formMeta));
+router.get('/gate-orders/unseen', requireStaff, h(gate.unseen));
+router.post('/gate-orders', requireStaff, h(gate.create));
+router.get('/gate-orders/:id', requireStaff, h(gate.get));
+router.patch('/gate-orders/:id', requireStaff, h(gate.update));
+router.post('/gate-orders/:id/send', requireStaff, h(gate.send));
+router.post('/gate-orders/:id/revoke', requireStaff, h(gate.revokeLink));
+router.post('/gate-orders/:id/cancel', requireStaff, h(gate.cancel));
+router.post('/gate-orders/:id/print-link', requireStaff, h(gate.printLink));
+router.post('/gate-orders/:id/files', requireStaff, rawFile, h(gate.uploadProof));
+router.post('/gate-files', requireStaff, rawFile, h(gate.uploadDrawing));
+router.get('/gate-files/:id', requireStaff, h(gate.serveFile));
+router.post('/gate-craftsmen', requireStaff, h(gate.addCraftsman));
+router.delete('/gate-craftsmen/:id', requireStaff, h(gate.removeCraftsman));
 
 // ---------------- Tezkor xizmat kiritish (ishchi + admin) ----------------
 router.post('/services', requireStaff, h(finance.logService));

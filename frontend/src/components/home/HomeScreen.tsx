@@ -9,6 +9,7 @@ import { Header } from './Header';
 import { Stories } from './Stories';
 import { Hero } from './Hero';
 import { QuickServiceForm } from './QuickServiceForm';
+import { GateHomeCard } from '../gate/GateHome';
 import { ProductCard } from '../catalog/ProductCard';
 import { ProductArt } from '../catalog/ProductArt';
 import { haptic } from '@/lib/telegram';
@@ -35,6 +36,7 @@ export function HomeScreen() {
         <Stories />
 
         {/* Ishchi va admin uchun — eng birinchi navbatda tezkor kiritish doskasi */}
+        {isStaffRole(user) && <GateHomeCard />}
         {isStaffRole(user) && <QuickServiceForm />}
 
         <Hero />

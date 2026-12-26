@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { initTelegram, telegramLanguage, tg } from '@/lib/telegram';
 import type { Catalog, Shop, User } from '@/lib/types';
 import { normalizeLang, useT } from '@/lib/i18n';
-import { useAppStore } from '@/store/useAppStore';
+import { isStaffRole, useAppStore } from '@/store/useAppStore';
 import { LoginScreen } from './LoginScreen';
 import { Onboarding } from './onboarding/Onboarding';
 import { BottomNav } from './layout/BottomNav';
@@ -16,6 +16,8 @@ import { CatalogScreen } from './catalog/CatalogScreen';
 import { ProductSheet } from './catalog/ProductSheet';
 import { CartScreen } from './cart/CartScreen';
 import { ProfileScreen } from './profile/ProfileScreen';
+import { GateHistory } from './gate/GateHistory';
+import { GateHost } from './gate/GateHost';
 import { Toaster } from './ui/Toaster';
 import { Button } from './ui/Button';
 
@@ -83,6 +85,7 @@ export function AppShell() {
             {/* Animatsiyasiz: shaffoflikdan paydo bo'lish telefonda lipillab ko'rinadi */}
             <div key={tab}>
               {tab === 'home' && <HomeScreen />}
+              {tab === 'history' && isStaffRole(user) && <GateHistory />}
               {tab === 'catalog' && <CatalogScreen />}
               {tab === 'cart' && <CartScreen />}
               {tab === 'profile' && <ProfileScreen />}
@@ -90,6 +93,7 @@ export function AppShell() {
           </main>
           <BottomNav />
           <ProductSheet />
+          {isStaffRole(user) && <GateHost />}
         </motion.div>
       )}
       <Toaster />

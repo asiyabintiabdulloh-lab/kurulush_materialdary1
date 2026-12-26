@@ -38,9 +38,11 @@ function errorHandler(err, req, res, _next) {
     return res.status(413).json({ error: t(lang, 'media_too_big') });
   }
   const status = err.status || 500;
-  if (status >= 500) console.error('[api]', req.method, req.originalUrl, err);
+  // Mijoz havolasi tokeni logga tushmasin
+  if (status >= 500) console.error('[api]', req.method, req.originalUrl.replace(/(\/approve\/)[^/?]+/, '$1***'), err);
   res.status(status).json({
     error: status >= 500 ? t(lang, 'server_error') : t(lang, err.message, err.params),
+    code: status >= 500 ? 'server_error' : err.message,
     details: err.details,
   });
 }

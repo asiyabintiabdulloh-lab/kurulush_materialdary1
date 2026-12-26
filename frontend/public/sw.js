@@ -20,6 +20,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Mijozning tasdiqlash sahifasi: keshga ham, oflayn qobiqqa ham tushmaydi
+  if (url.pathname.startsWith('/approve')) return;
   if (url.origin !== self.location.origin) return; // API va tashqi resurslar — to'g'ridan-to'g'ri tarmoq
 
   // Sahifa: avval tarmoq, oflaynda keshdagi qobiq

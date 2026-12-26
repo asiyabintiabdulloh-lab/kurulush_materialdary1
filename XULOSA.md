@@ -4,7 +4,7 @@
 Temirchilik ustaxonasi va qurilish mollari do'koni uchun **Telegram Mini App + ERP/CRM**.
 Mijoz Qirg'izistondan. Ilova **mijoz uchun** yasalgan, unga topshirilishi kerak.
 
-- **Joyi:** `/Users/admin/kurulush_materialdary1_miniapp`
+- **Joyi:** `/Users/admin/Desktop/usta zakaz` (eski nusxa: `/Users/admin/kurulush_materialdary1_miniapp`)
 - **backend/** — Express, Telegraf (bot), PostgreSQL (Neon), node-cron.
   - Nasiya bo'yicha WhatsApp eslatmalari shu yerdan yuboriladi.
 - **frontend/** — Next.js 14, Tailwind, Framer Motion, Zustand, «Liquid Glass» dizayni.

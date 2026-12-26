@@ -426,6 +426,109 @@ CREATE TABLE IF NOT EXISTS app_sessions (
   last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- ---------------------------------------------------------------------
+-- DARVOZA ZAKAZLARI — shartnoma, masofadan tasdiq va uning dalillari.
+-- Savatcha buyurtmalaridan (orders) mustaqil: eski jadvallarga tegilmaydi.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS gate_craftsmen (
+  id          SERIAL PRIMARY KEY,
+  name        VARCHAR(160) NOT NULL UNIQUE,
+  phone       VARCHAR(20),
+  is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- data — formadagi joriy qiymatlar (services/gateContract.js: FIELDS). Mijoz esa faqat gate_versions dagi nusxani ko'radi
+CREATE TABLE IF NOT EXISTS gate_orders (
+  id                  SERIAL PRIMARY KEY,
+  owner_id            INTEGER     NOT NULL REFERENCES users(id),
+  craftsman_id        INTEGER     REFERENCES gate_craftsmen(id),
+  data                JSONB       NOT NULL,
+  status              VARCHAR(12) NOT NULL DEFAULT 'draft'
+                      CHECK (status IN ('draft','sent','viewed','approved','reapprove','cancelled')),
+  current_version_id  INTEGER,
+  approval_unseen     BOOLEAN     NOT NULL DEFAULT FALSE,   -- ustaga ilova ichidagi bildirishnoma
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gate_orders_owner ON gate_orders(owner_id, id DESC);
+DROP TRIGGER IF EXISTS trg_gate_orders_updated ON gate_orders;
+CREATE TRIGGER trg_gate_orders_updated BEFORE UPDATE ON gate_orders
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Eskiz, ovozli xabar va cheklar. Ochiq /api/media dan farqli: faqat egasiga yoki havola egasiga beriladi
+CREATE TABLE IF NOT EXISTS gate_files (
+  id           SERIAL PRIMARY KEY,
+  order_id     INTEGER     REFERENCES gate_orders(id),      -- eskizda NULL (zakazdan oldin yuklanadi)
+  kind         VARCHAR(8)  NOT NULL CHECK (kind IN ('drawing','voice','receipt')),
+  mime         VARCHAR(32) NOT NULL,
+  data         BYTEA       NOT NULL,
+  size_bytes   INTEGER     NOT NULL,
+  sha256       CHAR(64)    NOT NULL,
+  uploaded_by  INTEGER     NOT NULL REFERENCES users(id),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gate_files_order ON gate_files(order_id);
+
+-- Shartnoma versiyasi. snapshot — xesh hisoblangan matnning o'zi (JSONB emas: JSONB kalitlar tartibini o'zgartiradi)
+CREATE TABLE IF NOT EXISTS gate_versions (
+  id          SERIAL PRIMARY KEY,
+  order_id    INTEGER     NOT NULL REFERENCES gate_orders(id),
+  version_no  INTEGER     NOT NULL,
+  snapshot    TEXT        NOT NULL,
+  sha256      CHAR(64)    NOT NULL,
+  drawing_id  INTEGER     REFERENCES gate_files(id),
+  created_by  INTEGER     NOT NULL REFERENCES users(id),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (order_id, version_no)
+);
+
+-- Havola: bazada token emas, faqat uning SHA-256 xeshi (utils/token.js)
+CREATE TABLE IF NOT EXISTS gate_links (
+  id          SERIAL PRIMARY KEY,
+  order_id    INTEGER     NOT NULL REFERENCES gate_orders(id),
+  version_id  INTEGER     NOT NULL REFERENCES gate_versions(id),
+  nonce       VARCHAR(48) NOT NULL,
+  token_hash  CHAR(64)    NOT NULL UNIQUE,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  viewed_at   TIMESTAMPTZ,
+  revoked_at  TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Bitta zakazda bir vaqtda faqat bitta ishlaydigan havola
+CREATE UNIQUE INDEX IF NOT EXISTS uq_gate_links_active ON gate_links(order_id) WHERE revoked_at IS NULL;
+
+-- Tasdiq dalili. UNIQUE (version_id) — ikki marta bosilsa ham bitta yozuv
+CREATE TABLE IF NOT EXISTS gate_approvals (
+  id             SERIAL PRIMARY KEY,
+  order_id       INTEGER      NOT NULL REFERENCES gate_orders(id),
+  version_id     INTEGER      NOT NULL UNIQUE REFERENCES gate_versions(id),
+  link_id        INTEGER      NOT NULL REFERENCES gate_links(id),
+  code           VARCHAR(12)  NOT NULL UNIQUE,
+  customer_name  VARCHAR(160) NOT NULL,
+  phone          VARCHAR(20)  NOT NULL,
+  sha256         CHAR(64)     NOT NULL,
+  ip             VARCHAR(64),
+  user_agent     TEXT,
+  approved_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gate_approvals_order ON gate_approvals(order_id);
+
+-- Versiya, tasdiq va fayllar o'zgarmas: UPDATE / DELETE / TRUNCATE bazaning o'zida rad etiladi
+CREATE OR REPLACE FUNCTION gate_immutable() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION '% yozuvi o''zgarmas', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+DO $$ DECLARE tbl TEXT; BEGIN
+  FOREACH tbl IN ARRAY ARRAY['gate_versions','gate_approvals','gate_files'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_immutable_row ON %I', tbl);
+    EXECUTE format('CREATE TRIGGER trg_immutable_row BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION gate_immutable()', tbl);
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_immutable_all ON %I', tbl);
+    EXECUTE format('CREATE TRIGGER trg_immutable_all BEFORE TRUNCATE ON %I FOR EACH STATEMENT EXECUTE FUNCTION gate_immutable()', tbl);
+  END LOOP;
+END $$;
+
 -- Zaklat qo'shilishidan oldin to'langan buyurtmalar: to'liq to'langan hisoblanadi
 UPDATE orders SET paid_amount = total WHERE payment_status = 'paid' AND paid_amount < total;
 UPDATE orders o SET paid_amount = d.paid_amount FROM debts d

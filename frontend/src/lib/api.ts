@@ -92,8 +92,28 @@ async function uploadImage(blob: Blob, size?: { w: number; h: number }) {
   return json.media as { id: number; url: string };
 }
 
+/** Himoyalangan fayl yuborish / olish (darvoza zakazlari: eskiz, ovozli xabar, chek) */
+async function raw(method: 'GET' | 'POST', path: string, body?: Blob): Promise<Response> {
+  const headers: Record<string, string> = { 'X-Lang': getLang(), ...authHeader() };
+  if (body) headers['Content-Type'] = body.type || 'application/octet-stream';
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { method, headers, body, cache: 'no-store' });
+  } catch {
+    throw new ApiError(0, translate(getLang(), 'err.network'));
+  }
+  checkSession(res.status);
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, json.error || translate(getLang(), 'err.generic', { status: res.status }));
+  }
+  return res;
+}
+
 export const api = {
   upload: uploadImage,
+  uploadFile: <T>(path: string, file: Blob) => raw('POST', path, file).then((r) => r.json() as Promise<T>),
+  blob: (path: string) => raw('GET', path).then((r) => r.blob()),
   get: <T>(path: string, params?: Parameters<typeof qs>[0]) => request<T>('GET', `${path}${params ? qs(params) : ''}`),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),

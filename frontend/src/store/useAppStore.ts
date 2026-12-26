@@ -7,7 +7,7 @@ import { clearKept } from '@/lib/useKept';
 import type { CartItem, Catalog, Category, PaymentMethod, PaymentRequisites, Product, Shop, User } from '@/lib/types';
 import type { Lang } from '@/lib/i18n';
 
-export type Tab = 'home' | 'catalog' | 'cart' | 'profile';
+export type Tab = 'home' | 'history' | 'catalog' | 'cart' | 'profile';
 
 export interface Toast {
   id: number;

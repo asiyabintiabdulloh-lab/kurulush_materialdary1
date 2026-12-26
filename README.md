@@ -65,6 +65,25 @@ Brauzerda Telegramsiz sinash uchun backend `.env` ga `DEV_AUTH_TELEGRAM_ID=<sizn
 - O'rnatilgan ilova Telegramdan tashqarida ishlaydi, shuning uchun bir marta **bot orqali kiriladi**: ilova kod ko'rsatadi → botda «Старт» → kod solishtirilib tasdiqlanadi. Sessiya 180 kun amal qiladi.
 - Bot nomi Telegram'dan avtomatik olinadi; xohlasangiz backend `.env` da `BOT_USERNAME` ni yozing.
 
+## 6. Darvoza zakazlari va masofadan tasdiqlash
+
+Usta yoki admin bosh sahifada «Yangi darvoza zakazi» ni to'ldiradi, «Mijozga yuborish» ni bosadi va WhatsApp tayyor matn bilan ochiladi. Mijoz `/approve/<token>` sahifasida loginsiz o'qiydi va tasdiqlaydi.
+
+- **Versiya:** yuborilgan shartnoma o'zgarmas nusxa sifatida saqlanadi (SHA-256 xeshi bilan). Yasovchi ustadan boshqa har qanday maydon o'zgarsa, yangi versiya ochiladi, eski havola o'chadi va holat «Qayta tasdiq kerak» bo'ladi.
+- **Havola:** 256 bitli token, 14 kun ishlaydi. Bazada faqat uning xeshi turadi. Yangi havola eskisini o'chiradi.
+- **Dalil:** ism, raqam, vaqt, versiya xeshi, IP va brauzer. Versiya, tasdiq va fayllarni o'zgartirish yoki o'chirishni bazadagi trigger rad etadi.
+- **Pechat:** mijoz nusxasi va yasovchi usta varaqasi (narxsiz), ikkalasi A4 PDF.
+- **Huquq:** ishchi faqat o'zi ochgan zakazlarni, admin hammasini ko'radi.
+- **Moliya:** darvoza zakazining narxi va zakladi moliya hisobotiga avtomatik yozilmaydi.
+- **Sozlash:** backend `.env` da `LINK_SIGNING_SECRET` (masalan `openssl rand -base64 48`). Bo'sh bo'lsa `BOT_TOKEN` dan hosil qilinadi. `WEBAPP_URL` frontendning ochiq https manzili bo'lishi shart: mijoz havolasi shundan yasaladi.
+- **Matnlar:** mijoz sahifasi va usta oynalari `frontend/src/i18n/{uz,ru,ky}.json`, shartnoma va PDF `backend/src/i18n/gate/{uz,ru,ky}.json`.
+
+| Yo'l | Rol |
+|---|---|
+| `GET/POST /api/gate-orders`, `GET/PATCH /api/gate-orders/:id` | ishchi |
+| `POST /api/gate-orders/:id/send`, `/revoke`, `/cancel`, `/files`, `/print-link` | ishchi |
+| `GET /api/approve/:token`, `/drawing`, `/pdf`, `POST /viewed`, `/confirm` | mijoz (token bilan) |
+
 ## API (qisqacha)
 
 Har bir so'rov `Authorization: tma <initData>` (Telegram ichida, HMAC-SHA256 bilan tekshiriladi) yoki `Authorization: Bearer <token>` (o'rnatilgan ilova) sarlavhasi bilan yuboriladi.

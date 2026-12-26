@@ -66,6 +66,22 @@ function phone(v, field = 'phone', { optional = false } = {}) {
   return digits;
 }
 
+/**
+ * Istalgan davlat raqami. Davlat kodi majburiy ("+" yoki "00" bilan), chunki taxmin qilinsa
+ * havola begona odamga ketishi mumkin: "+998 90 123-45-67" -> "998901234567"
+ */
+function intlPhone(v, field = 'phone', { optional = false } = {}) {
+  if (empty(v) || String(v).trim() === '+') {
+    if (optional) return null;
+    throw badRequest('v_required', { field });
+  }
+  const s = String(v).trim();
+  if (!/^(\+|00)[\d\s().-]+$/.test(s)) throw badRequest('v_phone_intl', { field });
+  const digits = s.replace(/\D/g, '').replace(/^00/, '');
+  if (!/^[1-9]\d{7,14}$/.test(digits)) throw badRequest('v_phone_intl', { field });
+  return digits;
+}
+
 function bool(v, def = false) {
   if (v === undefined || v === null) return def;
   return v === true || v === 'true' || v === 1 || v === '1';
@@ -75,4 +91,4 @@ function id(v, field = 'id') {
   return num(v, field, { min: 1, integer: true });
 }
 
-module.exports = { str, num, oneOf, date, phone, bool, id };
+module.exports = { str, num, oneOf, date, phone, intlPhone, bool, id };

@@ -22,12 +22,15 @@ export function MoneyInput({
   placeholder = '0',
   autoFocus,
   className,
+  unit,
 }: {
   value: number | '';
   onChange: (v: number | '') => void;
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
+  /** Boshqa valyuta (standart — som) */
+  unit?: string;
 }) {
   const shown = value === '' ? '' : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return (
@@ -43,7 +46,7 @@ export function MoneyInput({
           onChange(digits === '' ? '' : Number(digits));
         }}
       />
-      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-steel">{translate(getLang(), 'money.unit')}</span>
+      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-steel">{unit ?? translate(getLang(), 'money.unit')}</span>
     </div>
   );
 }

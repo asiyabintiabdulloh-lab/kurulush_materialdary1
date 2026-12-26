@@ -1,0 +1,41 @@
+{
+  "currency": { "KGS": "som", "UZS": "so'm", "USD": "USD", "RUB": "rubl" },
+  "side": { "none": "Kaletkasiz", "left": "Chap", "middle": "O'rta", "right": "O'ng" },
+  "whatsapp": "Assalomu alaykum, {name}! Darvoza zakazingiz shartlari tayyor. Havolani bosib o'qing va rozi bo'lsangiz ROZIMAN tugmasini bosing: {link}",
+  "clauses": [
+    "Usta buyurtmachi uchun shu varaqda ko'rsatilgan tur, o'lcham va rangdagi darvozani yasab beradi.",
+    "Umumiy narx: {price}. Oldindan to'lov: {deposit}. Qoldiq: {rest}.",
+    "Tayyor bo'lish sanasi: {ready_date}.",
+    "Narx, to'lov, o'lcham, muddat yoki qabul qiluvchi o'zgarsa, shartnomaning yangi versiyasi tuziladi va qayta tasdiqlanadi.",
+    "Buyurtmachi shartnomani yuqorida ko'rsatilgan telefon raqamiga yuborilgan havola orqali tasdiqlashi mumkin. Tomonlar bu tasdiqni buyurtmachining roziligi deb tan oladi. Tayyor mahsulotni buyurtmachi nomidan {receiver} qabul qilib oladi."
+  ],
+  "pdf": {
+    "contract": "DARVOZA ZAKAZI № {id}",
+    "workshop": "ISHLAB CHIQARISH VARAQASI № {id}",
+    "version": "versiya {n}",
+    "draft": "QORALAMA",
+    "customer": "Buyurtmachi",
+    "phone": "Telefon",
+    "address": "Manzil",
+    "gate_type": "Darvoza turi",
+    "size": "Bo'yi × eni",
+    "wicket": "Kaletka",
+    "color": "Rangi",
+    "note": "Tavsif",
+    "accepted": "Qabul qilingan sana",
+    "ready": "Tayyor bo'lish sanasi",
+    "price": "Umumiy narx",
+    "deposit": "Oldindan to'lov",
+    "rest": "Qoldiq",
+    "master": "Zakaz olgan usta",
+    "craftsman": "Yasovchi usta",
+    "receiver": "Qabul qiluvchi",
+    "terms": "Shartlar",
+    "sign": "imzo",
+    "date": "sana",
+    "cm": "sm",
+    "received": "Tayyor mahsulotni qabul qilib oldim",
+    "remote": "Masofadan tasdiqladi: {name}, {phone}, {date}, tasdiq kodi {code}",
+    "no_drawing": "Rasm qo'shilmagan"
+  }
+}

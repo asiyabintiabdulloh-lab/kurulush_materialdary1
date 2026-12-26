@@ -28,6 +28,13 @@ function derivedSecret(token) {
   return token ? crypto.createHash('sha256').update(`webhook:${token}`).digest('hex').slice(0, 48) : '';
 }
 
+/** Mijoz havolalari siri. Alohida berilmasa — bot tokenidan hosil qilinadi (webhook siri kabi) */
+function linkSecret() {
+  if (process.env.LINK_SIGNING_SECRET) return process.env.LINK_SIGNING_SECRET;
+  const token = process.env.BOT_TOKEN;
+  return token ? crypto.createHash('sha256').update(`gate-link:${token}`).digest('hex') : crypto.randomBytes(32).toString('hex');
+}
+
 const config = {
   env: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
@@ -42,6 +49,8 @@ const config = {
   currency: { code: 'KGS', symbol: process.env.CURRENCY_SYMBOL || 'сом' },
   webAppUrl: process.env.WEBAPP_URL || 'http://localhost:3000',
   corsOrigins: list(process.env.CORS_ORIGINS || process.env.WEBAPP_URL || 'http://localhost:3000'),
+
+  linkSecret: linkSecret(),
 
   telegram: {
     botToken: process.env.BOT_TOKEN || '',

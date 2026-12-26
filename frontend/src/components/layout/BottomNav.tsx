@@ -1,25 +1,32 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, LayoutGrid, ShoppingBag, UserRound, SlidersHorizontal } from 'lucide-react';
+import { History, Home, LayoutGrid, ShoppingBag, UserRound, SlidersHorizontal } from 'lucide-react';
 import clsx from 'clsx';
 import { haptic } from '@/lib/telegram';
 import { isStaffRole, useAppStore, type Tab } from '@/store/useAppStore';
 import { cartCount } from '@/lib/quantity';
 import { useT } from '@/lib/i18n';
+import { useGateStore } from '@/store/useGateStore';
+import { useG } from '../gate/shared';
 
 export function BottomNav() {
   const t = useT();
+  const g = useG();
+  const unseen = useGateStore((s) => s.unseen);
   const tab = useAppStore((s) => s.tab);
   const setTab = useAppStore((s) => s.setTab);
   const user = useAppStore((s) => s.user);
   const inCart = useAppStore((s) => cartCount(s.cart));
 
+  const staff = isStaffRole(user);
   const items: { id: Tab; label: string; icon: React.ElementType }[] = [
     { id: 'home', label: t('nav.home'), icon: Home },
+    // Usta uchun: darvoza zakazlari tarixi
+    ...(staff ? [{ id: 'history' as const, label: g('gate.nav'), icon: History }] : []),
     { id: 'catalog', label: t('nav.catalog'), icon: LayoutGrid },
     { id: 'cart', label: t('nav.cart'), icon: ShoppingBag },
-    { id: 'profile', label: isStaffRole(user) ? t('nav.manage') : t('nav.profile'), icon: isStaffRole(user) ? SlidersHorizontal : UserRound },
+    { id: 'profile', label: staff ? t('nav.manage') : t('nav.profile'), icon: staff ? SlidersHorizontal : UserRound },
   ];
 
   return (
@@ -33,8 +40,8 @@ export function BottomNav() {
           {/* Oddiy CSS siljish: layoutId sahifa yuqoriga qaytganda belgini ekran pastidan uchirib kelardi */}
           <span
             aria-hidden
-            className="absolute inset-y-0 left-0 w-1/4 rounded-[22px] bg-white shadow-[0_1px_2px_rgba(28,28,30,0.08),0_6px_16px_rgba(28,28,30,0.08)] transition-transform duration-200 ease-out"
-            style={{ transform: `translateX(${items.findIndex((i) => i.id === tab) * 100}%)` }}
+            className="absolute inset-y-0 left-0 rounded-[22px] bg-white shadow-[0_1px_2px_rgba(28,28,30,0.08),0_6px_16px_rgba(28,28,30,0.08)] transition-transform duration-200 ease-out"
+            style={{ width: `${100 / items.length}%`, transform: `translateX(${items.findIndex((i) => i.id === tab) * 100}%)` }}
           />
         {items.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
@@ -50,6 +57,11 @@ export function BottomNav() {
             >
               <span className="relative">
                 <Icon className={clsx('h-[22px] w-[22px] transition-colors', active ? 'text-graphite' : 'text-steel')} strokeWidth={active ? 2.2 : 1.8} />
+                {id === 'history' && unseen > 0 && (
+                  <span className="tabular absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ok px-1 text-[10px] font-bold text-white ring-2 ring-ivory">
+                    {unseen}
+                  </span>
+                )}
                 <AnimatePresence>
                   {id === 'cart' && inCart > 0 && (
                     <motion.span
