@@ -7,7 +7,6 @@
  */
 
 const path = require('path');
-const PDFDocument = require('pdfkit');
 const config = require('../config/default');
 const { STRINGS, money, fill } = require('./gateContract');
 const { formatDate } = require('../utils/time');
@@ -39,7 +38,10 @@ const WORKSHOP_FIELDS = [
 /** Ishlab chiqarish varaqasiga faqat shu maydonlar o'tadi (pul maydonlari yo'q) */
 const workshopView = (c) => Object.fromEntries(WORKSHOP_FIELDS.map((k) => [k, c[k]]));
 
-function draw(kind, { contract: c, drawing, approval, craftsman }, imgH) {
+// pdfkit'ning fontkit moduli faqat ESM: Vercel'da require() butun API ni yiqitadi, import() esa ishlaydi
+const loadPdfkit = () => import('pdfkit').then((m) => m.default);
+
+function draw(PDFDocument, kind, { contract: c, drawing, approval, craftsman }, imgH) {
   const L = STRINGS[c.lang];
   const T = L.pdf;
   const title = fill(kind === 'customer' ? T.contract : T.workshop, { id: c.order_id });
@@ -202,11 +204,12 @@ function draw(kind, { contract: c, drawing, approval, craftsman }, imgH) {
 }
 
 /** Bitta sahifaga sig'guncha rasmni kichraytiradi; shrift esa 10pt dan kichraymaydi */
-function renderPdf(kind, { contract, drawing, approval, craftsman }) {
+async function renderPdf(kind, { contract, drawing, approval, craftsman }) {
   const args = kind === 'workshop' ? { contract: workshopView(contract), drawing, craftsman } : { contract, drawing, approval };
+  const PDFDocument = await loadPdfkit();
   let doc;
   for (const h of kind === 'workshop' ? [430, 360, 290, 220] : [235, 195, 155]) {
-    doc = draw(kind, args, h);
+    doc = draw(PDFDocument, kind, args, h);
     if (doc.bufferedPageRange().count === 1) break;
   }
   return new Promise((resolve, reject) => {
