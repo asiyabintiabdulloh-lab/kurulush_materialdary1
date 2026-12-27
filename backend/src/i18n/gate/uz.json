@@ -33,7 +33,7 @@
     "terms": "Shartlar",
     "sign": "imzo",
     "date": "sana",
-    "cm": "sm",
+    "m": "m",
     "received": "Tayyor mahsulotni qabul qilib oldim",
     "remote": "Masofadan tasdiqladi: {name}, {phone}, {date}, tasdiq kodi {code}",
     "no_drawing": "Rasm qo'shilmagan"

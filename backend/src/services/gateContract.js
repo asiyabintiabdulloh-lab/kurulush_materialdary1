@@ -22,10 +22,18 @@ function money(n, currency, lang) {
   return `${int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${frac ? `,${frac}` : ''} ${STRINGS[lang].currency[currency]}`;
 }
 
+/** 220 -> "2,20"; 235.5 -> "2,355" (sm → metr) */
+const meters = (cm) => (cm / 100).toFixed(3).replace(/0$/, '').replace('.', ',');
+
 /** Forma → data. Qoralama to'liq bo'lmasligi mumkin; to'liqlik assertComplete da tekshiriladi */
 function normalize(b) {
   const opt = (field, max) => v.str(b[field], field, { optional: true, max });
-  const cm = (field) => v.num(b[field], field, { optional: true, min: 1, max: 5000 });
+  // O'lcham bazada sm da (eski shartnomalar bilan bir xil), ekranda va PDF da metrda
+  const cm = (field) => {
+    const n = v.num(b[field], field, { optional: true });
+    if (n !== null && (n < 1 || n > 5000)) throw badRequest('gate_size', { field });
+    return n;
+  };
   const wicket_side = v.oneOf(b.wicket_side || 'none', 'wicket_side', SIDES);
   const data = {
     lang: v.oneOf(b.lang || 'uz', 'lang', LANGS),
@@ -98,4 +106,4 @@ function buildSnapshot({ order, data, versionNo, drawingSha256 }) {
 const whatsappUrl = (data, link) =>
   `https://wa.me/${data.whatsapp}?text=${encodeURIComponent(fill(STRINGS[data.lang].whatsapp, { name: data.customer_name, link }))}`;
 
-module.exports = { STRINGS, normalize, assertComplete, sameData, buildSnapshot, whatsappUrl, money, fill };
+module.exports = { STRINGS, normalize, assertComplete, sameData, buildSnapshot, whatsappUrl, money, meters, fill };

@@ -100,5 +100,8 @@ export const gateDate = (iso: string | null) => (iso ? iso.slice(0, 10).split('-
 export const gateDateTime = (iso: string) =>
   new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+/** Serverda sm, ekranda metr: 220 -> "2,20"; 235.5 -> "2,355" */
+export const gateMeters = (cm: number) => (cm / 100).toFixed(3).replace(/0$/, '').replace('.', ',');
+
 export const wicketText = (d: GateData, lang: GateLang) =>
-  [gt(lang, `side.${d.wicket_side}`), d.wicket_width_cm && `${d.wicket_width_cm} ${gt(lang, 'approve.cm')}`].filter(Boolean).join(', ');
+  [gt(lang, `side.${d.wicket_side}`), d.wicket_width_cm && `${gateMeters(d.wicket_width_cm)} ${gt(lang, 'approve.m')}`].filter(Boolean).join(', ');

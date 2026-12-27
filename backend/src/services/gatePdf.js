@@ -8,7 +8,7 @@
 
 const path = require('path');
 const config = require('../config/default');
-const { STRINGS, money, fill } = require('./gateContract');
+const { STRINGS, money, meters, fill } = require('./gateContract');
 const { formatDate } = require('../utils/time');
 
 const FONT = path.join(__dirname, '../assets/fonts/DejaVuSansCondensed.ttf');
@@ -28,8 +28,8 @@ const dateTime = (d) =>
     timeZone: config.timezone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }).format(new Date(d));
 
-const sizeLabel = (c, L) => (c.height_cm && c.width_cm ? `${c.height_cm} × ${c.width_cm} ${L.pdf.cm}` : '');
-const wicketLabel = (c, L) => [L.side[c.wicket_side], c.wicket_width_cm && `${c.wicket_width_cm} ${L.pdf.cm}`].filter(Boolean).join(', ');
+const sizeLabel = (c, L) => (c.height_cm && c.width_cm ? `${meters(c.height_cm)} × ${meters(c.width_cm)} ${L.pdf.m}` : '');
+const wicketLabel = (c, L) => [L.side[c.wicket_side], c.wicket_width_cm && `${meters(c.wicket_width_cm)} ${L.pdf.m}`].filter(Boolean).join(', ');
 
 const WORKSHOP_FIELDS = [
   'lang', 'order_id', 'version_no', 'created_at', 'shop', 'gate_type', 'height_cm', 'width_cm', 'wicket_side', 'wicket_width_cm',

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Link2Off, MessageCircle, Mic, Pencil, Printer, Receipt, RefreshCw, Send } from 'lucide-react';
 import { api, mediaSrc } from '@/lib/api';
-import { gateDate, gateDateTime, gateMoney, wicketText, type GateDetail } from '@/lib/gate';
+import { gateDate, gateDateTime, gateMeters, gateMoney, wicketText, type GateDetail } from '@/lib/gate';
 import { useLang } from '@/lib/i18n';
 import { confirmDialog, haptic, openExternal } from '@/lib/telegram';
 import { useAppStore } from '@/store/useAppStore';
@@ -103,7 +103,7 @@ function Detail({ id }: { id: number }) {
 
   const facts: [string, string | null | false][] = [
     [g('gate.f.gate_type'), data.gate_type],
-    [g('approve.size'), !!data.height_cm && !!data.width_cm && `${data.height_cm} × ${data.width_cm} ${g('approve.cm')}`],
+    [g('approve.size'), !!data.height_cm && !!data.width_cm && `${gateMeters(data.height_cm)} × ${gateMeters(data.width_cm)} ${g('approve.m')}`],
     [g('approve.wicket'), wicketText(data, lang)],
     [g('gate.f.color'), data.color],
     [g('gate.f.ready_date'), gateDate(data.ready_date)],

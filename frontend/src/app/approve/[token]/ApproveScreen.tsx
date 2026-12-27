@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { gateDate, gateDateTime, gateMoney, gt, wicketText, type GateContract, type GateLang, type GKey } from '@/lib/gate';
+import { gateDate, gateDateTime, gateMeters, gateMoney, gt, wicketText, type GateContract, type GateLang, type GKey } from '@/lib/gate';
 
 const API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 const TIMEOUT_MS = 20_000;
@@ -166,7 +166,7 @@ export function ApproveScreen({ token }: { token: string }) {
         <Row label={g('approve.rest')} value={sum(c.rest)} />
         <Row label={g('approve.ready')} value={gateDate(c.ready_date)} />
         <Row label={g('approve.type')} value={c.gate_type} />
-        <Row label={g('approve.size')} value={`${c.height_cm} × ${c.width_cm} ${g('approve.cm')}`} />
+        <Row label={g('approve.size')} value={`${gateMeters(c.height_cm!)} × ${gateMeters(c.width_cm!)} ${g('approve.m')}`} />
         <Row label={g('approve.wicket')} value={wicketText(c, lang)} />
         <Row label={g('approve.color')} value={c.color} />
         <Row label={g('approve.receiver')} value={[c.receiver_name, c.receiver_relation && `(${c.receiver_relation})`].filter(Boolean).join(' ')} />

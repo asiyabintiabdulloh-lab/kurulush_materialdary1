@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, Plus, X } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
-import { CURRENCIES, gateMoney, SIDES, type Craftsman, type GateDetail, type GateLang } from '@/lib/gate';
+import { CURRENCIES, gateMeters, gateMoney, SIDES, type Craftsman, type GateDetail, type GateLang } from '@/lib/gate';
 import { LANGS, useLang, useT } from '@/lib/i18n';
 import { compressImage } from '@/lib/image';
 import { confirmDialog, haptic } from '@/lib/telegram';
@@ -93,7 +93,11 @@ function FormBody({ form }: { form: GateForm }) {
     </Field>
   );
   const tel = { type: 'tel', inputMode: 'tel', autoComplete: 'off' } as const;
-  const cm = { inputMode: 'numeric', placeholder: '0' } as const;
+  const meters = (field: 'height_cm' | 'width_cm' | 'wicket_width_cm', example: string) => (
+    <Field label={g(`gate.f.${field}`)}>
+      <MetersInput cm={Number(d[field]) || 0} placeholder={example} onChange={(v) => set({ [field]: v })} />
+    </Field>
+  );
   const price = Number(d.price) || 0;
   const deposit = Number(d.deposit) || 0;
   const unit = g(`currency.${d.currency}`);
@@ -122,14 +126,14 @@ function FormBody({ form }: { form: GateForm }) {
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          {input('height_cm', cm)}
-          {input('width_cm', cm)}
+          {meters('height_cm', '2,20')}
+          {meters('width_cm', '3,50')}
         </div>
         <div>
           <span className="label">{g('gate.f.wicket_side')}</span>
           <Segmented value={d.wicket_side} onChange={(v) => set({ wicket_side: v })} options={SIDES.map((s) => ({ value: s, label: g(`side.${s}`) }))} size="sm" />
         </div>
-        {d.wicket_side !== 'none' && input('wicket_width_cm', cm)}
+        {d.wicket_side !== 'none' && meters('wicket_width_cm', '0,90')}
         {input('color', { maxLength: 80, onChange: (e) => set({ color: e.target.value, color_hex: null }) })}
         <div className="flex flex-wrap gap-1.5">
           {colors.map((c) => {
@@ -189,6 +193,25 @@ function FormBody({ form }: { form: GateForm }) {
         <p className="text-[12.5px] text-graphite/60">{g('gate.f.signNote')}</p>
       </Section>
     </div>
+  );
+}
+
+/** Metrda yoziladi ("2,20" yoki "2.2"), formaga sm bo'lib tushadi */
+function MetersInput({ cm, placeholder, onChange }: { cm: number; placeholder: string; onChange: (cm: number | '') => void }) {
+  const [text, setText] = useState(cm ? gateMeters(cm) : '');
+  return (
+    <input
+      className="field"
+      inputMode="decimal"
+      placeholder={placeholder}
+      value={text}
+      onChange={(e) => {
+        const s = e.target.value.trim().replace('.', ',');
+        if (!/^\d*(,\d{0,3})?$/.test(s)) return;
+        setText(s);
+        onChange(Math.round(Number(s.replace(',', '.')) * 1000) / 10 || '');
+      }}
+    />
   );
 }
 
